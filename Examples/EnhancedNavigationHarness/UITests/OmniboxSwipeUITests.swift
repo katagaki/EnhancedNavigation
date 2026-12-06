@@ -28,7 +28,7 @@ final class OmniboxSwipeUITests: HarnessUITestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
-    func testSwipesFollowTabOrderAndStopAtBothEnds() {
+    func testSwipesFollowTabOrderAndOpenNewTabPastLast() {
         tap("catalog.switcher")
         tap("switcher.openFour")
         expectPage("Tab Switcher")
@@ -39,32 +39,37 @@ final class OmniboxSwipeUITests: HarnessUITestCase {
             swipe(left: true)
             expectPage(title)
         }
+        // Swiping left on the last tab opens a new tab, matching Safari.
         swipe(left: true)
-        expectPage("Utilities")
+        expectPage("Catalog")
         // With only two live tabs, this also revisits tabs after eviction.
-        for title in ["Live Tabs", "Bar Items", "Media Pages", "Tab Switcher"] {
+        for title in ["Utilities", "Live Tabs", "Bar Items", "Media Pages", "Tab Switcher"] {
             swipe(left: false)
             expectPage(title)
         }
-        expectLabel(of: "switcher.order", toBe: "Tab Switcher, Media Pages, Bar Items, Live Tabs, Utilities")
+        expectLabel(of: "switcher.order", toBe: "Tab Switcher, Media Pages, Bar Items, Live Tabs, Utilities, Catalog")
     }
 
-    func testShortAndVerticalDragsDoNotSwitchTabs() {
-        swipe(left: true)
+    func testShortAndOppositeVerticalDragsDoNotSwitchTabs() {
         swipe(left: false)
         XCTAssertTrue(element("catalog.switcher").exists)
         tap("catalog.switcher")
-        // A single tab with navigation history must not turn an omnibox
-        // swipe into a back navigation gesture either.
-        swipe(left: true)
+        // Swiping right on a single tab with navigation history must not turn
+        // an omnibox swipe into a back navigation gesture.
         swipe(left: false)
         XCTAssertTrue(element("switcher.openFour").exists)
         tap("switcher.openFour")
         let center = omnibox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         center.press(forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: -20, dy: 0)))
         expectPage("Tab Switcher")
-        center.press(forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: 0, dy: -90)))
+        // Dragging away from the overview direction bounces without switching.
+        let bounceY: CGFloat = isPad ? -60 : 60
+        center.press(forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: 0, dy: bounceY)))
         expectPage("Tab Switcher")
+        // Dragging toward the overview direction opens the tab switcher.
+        let overviewY: CGFloat = isPad ? 140 : -140
+        center.press(forDuration: 0.05, thenDragTo: center.withOffset(CGVector(dx: 0, dy: overviewY)))
+        XCTAssertTrue(app.navigationBars["5 Harness Tabs"].waitForExistence(timeout: 5))
     }
 
     func testSwipingBackPreservesNavigationAndBarActions() {

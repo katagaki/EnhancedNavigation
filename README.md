@@ -143,14 +143,14 @@ NavigationStack(path: store.pathBinding(for: tab.id)) { ... }
     }
 ```
 
-To switch tabs by swiping horizontally, apply `.tabSwitchingGesture(for: tab.id,
-in: store, isEnabled: !isEditingAddress)` to your omnibox. Left selects the next
-tab and right selects the previous tab in the current order. The pages in a
-`LiveTabStack` follow the finger, then settle on the neighbouring tab or spring
-back on release; past either end the page gives a little and resists. The ends
-do not wrap or open tabs. The iPad and Catalyst omnibox in
-`AdaptiveTabContainer` includes this gesture automatically. The modifier has no
-effect on visionOS.
+To add Safari-style omnibox gestures, apply `.tabSwitchingGesture(for: tab.id,
+in: store, isEnabled: !isEditingAddress)` to your omnibox. Swiping left selects
+the next tab, or opens a new tab when past the last one; swiping right selects
+the previous tab and rubber-bands at the first. Swiping up from a bottom omnibox
+(or down from a top omnibox with `edge: .top`) interactively zooms into the tab
+overview, while the opposite vertical direction bounces gently. The iPad and
+Catalyst omnibox in `AdaptiveTabContainer` includes this gesture automatically
+with `edge: .top`. The modifier has no effect on visionOS.
 
 Pages add their own controls to it:
 

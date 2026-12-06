@@ -55,7 +55,15 @@ public extension TabNavigationStore {
     func hideTabSwitcher() {
         if !isPageCollapsed {
             endReordering()
-            setWithoutAnimation { isShowingTabSwitcher = false }
+            setWithoutAnimation {
+                isShowingTabSwitcher = false
+                isPageClipActive = false
+                isPageZoomingAsSnapshot = false
+                snapshotStandInTabID = nil
+                overviewDragProgress = nil
+                overviewDragTranslation = .zero
+                overviewBounceOffset = 0
+            }
             return
         }
         freezeCollapseTarget()
@@ -76,17 +84,23 @@ public extension TabNavigationStore {
         // the growth. Behind the snapshot it costs nothing.
         Task { @MainActor in
             self.setWithoutAnimation { self.isPageSwappedForSnapshot = false }
-            withAnimation(self.configuration.switcherAnimation, completionCriteria: .removed) {
+            withAnimation(self.configuration.switcherAnimation, completionCriteria: .logicallyComplete) {
                 self.isPageCollapsed = false
             } completion: {
                 guard !self.isPageCollapsed, !self.isShowingTabSwitcher else { return }
                 self.setWithoutAnimation {
                     self.isPageClipActive = false
                     self.isPageZoomingAsSnapshot = false
+                    self.snapshotStandInTabID = nil
                 }
-                self.fadeOutSnapshotStandIn()
             }
         }
+    }
+
+    /// True while a vertical omnibox drag is interactively pulling the page
+    /// down into the tab overview.
+    var isInteractivelyOpeningOverview: Bool {
+        overviewDragProgress != nil
     }
 
     func setCardFrame(_ frame: CGRect, for tabID: UUID) {
@@ -97,25 +111,107 @@ public extension TabNavigationStore {
 
 extension TabNavigationStore {
 
+    private static var overviewDragDistance: CGFloat { 300 }
+    private static var overviewCommitThreshold: CGFloat { 0.25 }
+
+    func updateOverviewDrag(translation: CGSize, edge: TabOmniboxEdge) {
+        let towardOverview = edge == .bottom ? -translation.height : translation.height
+        if towardOverview > 0 || overviewDragProgress != nil {
+            if overviewDragProgress == nil {
+                beginOverviewDrag(edge: edge)
+            }
+            overviewBounceOffset = 0
+            overviewDragEdge = edge
+            overviewDragTranslation = translation
+            overviewDragProgress = min(max(towardOverview / Self.overviewDragDistance, 0), 1)
+        } else {
+            overviewBounceOffset = Self.rubberBanded(translation.height, reach: 20)
+        }
+    }
+
+    /// Convenience for 1D vertical callers and tests.
+    func updateOverviewDrag(translation: CGFloat, edge: TabOmniboxEdge) {
+        updateOverviewDrag(translation: CGSize(width: 0, height: translation), edge: edge)
+    }
+
+    func endOverviewDrag(velocity: CGFloat, edge: TabOmniboxEdge) {
+        guard let current = overviewDragProgress else {
+            guard overviewBounceOffset != 0 else { return }
+            withAnimation(.interpolatingSpring(duration: 0.35, bounce: 0)) {
+                overviewBounceOffset = 0
+            }
+            return
+        }
+        let velocityTowardOverview = edge == .bottom ? -velocity : velocity
+        let projected = current + (velocityTowardOverview * 0.2) / Self.overviewDragDistance
+        if projected > Self.overviewCommitThreshold {
+            let remaining = max(1 - current, 0.05) * Self.overviewDragDistance
+            let relativeVelocity = min(max(velocityTowardOverview / remaining, -10), 10)
+            setWithoutAnimation {
+                isShowingTabSwitcher = true
+            }
+            withAnimation(
+                .interpolatingSpring(duration: 0.38, bounce: 0, initialVelocity: relativeVelocity),
+                completionCriteria: .removed
+            ) {
+                overviewDragProgress = nil
+                overviewDragTranslation = .zero
+                isPageCollapsed = true
+            } completion: {
+                guard self.isPageCollapsed else { return }
+                self.setWithoutAnimation { self.isPageSwappedForSnapshot = true }
+            }
+        } else {
+            cancelOverviewDrag(velocityTowardOverview: velocityTowardOverview)
+        }
+    }
+
+    func cancelOverviewDrag(velocityTowardOverview: CGFloat = 0) {
+        if overviewBounceOffset != 0 {
+            withAnimation(.interpolatingSpring(duration: 0.35, bounce: 0)) {
+                overviewBounceOffset = 0
+            }
+        }
+        guard let current = overviewDragProgress else { return }
+        let distance = max(current, 0.05) * Self.overviewDragDistance
+        let relativeVelocity = min(max(-velocityTowardOverview / distance, -10), 10)
+        withAnimation(
+            .interpolatingSpring(duration: 0.36, bounce: 0, initialVelocity: relativeVelocity),
+            completionCriteria: .logicallyComplete
+        ) {
+            overviewDragProgress = nil
+            overviewDragTranslation = .zero
+        } completion: {
+            guard self.overviewDragProgress == nil, !self.isPageCollapsed, !self.isShowingTabSwitcher else { return }
+            self.setWithoutAnimation {
+                self.isPageClipActive = false
+                self.isPageZoomingAsSnapshot = false
+                self.snapshotStandInTabID = nil
+            }
+        }
+    }
+
+    private func beginOverviewDrag(edge: TabOmniboxEdge) {
+        if !isPageClipActive {
+            captureSelectedTabSnapshot()
+        }
+        freezeCollapseTarget()
+        setWithoutAnimation {
+            isPageClipActive = true
+            snapshotStandInTabID = snapshots[selectedTabID] != nil ? selectedTabID : nil
+            isPageZoomingAsSnapshot = snapshotStandInTabID != nil
+            overviewDragEdge = edge
+            overviewDragTranslation = .zero
+            overviewDragProgress = 0
+        }
+    }
+
     /// Outside the transition: changes flushed in the same cycle are otherwise
     /// swept into it.
     private func setWithoutAnimation(_ change: () -> Void) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction, change)
-    }
-
-    /// Not until the live page has drawn behind it: its first frames back
-    /// are its heaviest, and a fade over them stutters.
-    private func fadeOutSnapshotStandIn() {
-        guard let tabID = snapshotStandInTabID else { return }
-        Task { @MainActor in
-            await FrameClock.waitForSettledFrames()
-            guard snapshotStandInTabID == tabID, !isPageZoomingAsSnapshot else { return }
-            withAnimation(configuration.snapshotFadeAnimation) {
-                snapshotStandInTabID = nil
-            }
-        }
     }
 
     private func freezeCollapseTarget() {

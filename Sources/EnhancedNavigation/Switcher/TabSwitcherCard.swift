@@ -17,10 +17,10 @@ struct TabSwitcherCard<Root: TabRoot, Identity: TabPageIdentity, Label: View>: V
     @State private var isPastCloseDistance = false
     @State private var isHeaderVisible = true
 
-    /// The collapsing page lands on the selected card, so its title row waits
-    /// for the page to hand over to the snapshot rather than sit on top of it
-    /// mid-morph.
-    private var isHeaderShown: Bool {
+    /// The collapsing or floating page represents the selected tab until it
+    /// lands on its card, so the card stays invisible (while still reporting
+    /// its frame) and never appears as a duplicate in the grid mid-drag.
+    private var isCardShown: Bool {
         !isSelected || store.isPageSwappedForSnapshot
     }
 
@@ -69,7 +69,7 @@ struct TabSwitcherCard<Root: TabRoot, Identity: TabPageIdentity, Label: View>: V
                 .tabCardFrame(id: tab.id, in: store)
         }
         .offset(x: dragOffset)
-        .opacity(closeProgress)
+        .opacity(isCardShown ? closeProgress : 0.001)
         .gesture(TabCloseSwipeGesture(
             onChange: updateCloseDrag(translation:),
             onEnd: endCloseDrag(translation:)
@@ -79,7 +79,7 @@ struct TabSwitcherCard<Root: TabRoot, Identity: TabPageIdentity, Label: View>: V
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         // Tapped on crossing either way, so the release point is felt.
         .sensoryFeedback(.impact(weight: .light), trigger: isPastCloseDistance)
-        .onChange(of: isHeaderShown, initial: true) { _, isShown in
+        .onChange(of: isCardShown, initial: true) { _, isShown in
             // Hidden at once: the growing page covers the card from its first
             // frame, and the header would otherwise fade out on top of it.
             if isShown {

@@ -30,6 +30,7 @@ public struct LiveTabStack<Root: TabRoot, Identity: TabPageIdentity, Content: Vi
                         .modifier(TabSwipePlacement(store: store, tabID: tab.id))
                 }
             }
+            NewTabSwipePreview(store: store)
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
@@ -69,5 +70,34 @@ private struct TabSwipePlacement<Root: TabRoot, Identity: TabPageIdentity>: View
         guard let neighbour = store.tabSwipeNeighbour, neighbour.tabID == tabID else { return 0 }
         let width = store.tabSwipePageWidth
         return store.tabSwipeTranslation + (neighbour.isNext ? width : -width)
+    }
+}
+
+/// Uncovered beside the last tab while swiping left on the omnibox to open a
+/// new tab. Reads `tabSwipeTranslation` only while active, so regular tab
+/// swipes never invalidate it.
+private struct NewTabSwipePreview<Root: TabRoot, Identity: TabPageIdentity>: View {
+
+    let store: TabNavigationStore<Root, Identity>
+
+    var body: some View {
+        if store.isSwipingToNewTab {
+            let width = store.tabSwipePageWidth
+            let progress = width > 0 ? min(max(-store.tabSwipeTranslation / (width * 0.3), 0), 1) : 0
+            ZStack {
+                Color(uiColor: .systemBackground)
+                    .ignoresSafeArea()
+                Image(systemName: "plus")
+                    .font(.system(size: 28, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 64, height: 64)
+                    .background(.thinMaterial, in: .circle)
+                    .scaleEffect(0.85 + 0.15 * progress)
+                    .opacity(0.4 + 0.6 * progress)
+            }
+            .offset(x: store.tabSwipeTranslation + width)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }

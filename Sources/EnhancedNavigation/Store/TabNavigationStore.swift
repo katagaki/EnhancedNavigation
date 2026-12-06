@@ -44,11 +44,25 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     /// it shrinks off the status bar, which jumps its content up a bar.
     public internal(set) var isPageZoomingAsSnapshot = false
 
-    /// The tab whose snapshot is laid over the page. Outlives
-    /// `isPageZoomingAsSnapshot`: once the page has landed it is drawn
-    /// under the snapshot for a couple of frames, and the snapshot then fades
-    /// off it rather than cutting to it.
+    /// The tab whose snapshot is laid over the page while it zooms into or out
+    /// of its card. Cleared immediately once the expand lands so the live view
+    /// is interactable right away.
     public internal(set) var snapshotStandInTabID: UUID?
+
+    /// Progress (`0...1`) of an interactive vertical omnibox drag toward the
+    /// tab overview, or `nil` when not dragging.
+    public internal(set) var overviewDragProgress: CGFloat?
+
+    /// Live 2D finger translation during an interactive overview drag so the
+    /// shrinking page follows the finger continuously in both axes.
+    public internal(set) var overviewDragTranslation: CGSize = .zero
+
+    /// Which edge started the current interactive overview drag.
+    public internal(set) var overviewDragEdge: TabOmniboxEdge = .bottom
+
+    /// Vertical rubber-band offset when dragging the omnibox in a direction
+    /// that has no destination (e.g. down on a bottom bar).
+    public internal(set) var overviewBounceOffset: CGFloat = 0
 
     /// While a swipe-back is in flight the path has already popped, so the
     /// chrome would flip to the previous page before the gesture is
@@ -62,6 +76,8 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     public internal(set) var tabSwipeNeighbour: TabSwipeNeighbour? {
         didSet { updateMountedTabIDs() }
     }
+    /// True while swiping left past the last tab to open a new tab.
+    public internal(set) var isSwipingToNewTab = false
     public internal(set) var tabSwipeTranslation: CGFloat = 0
     @ObservationIgnored var tabSwipePageWidth: CGFloat = 0
     @ObservationIgnored var tabSwipeGeneration = 0

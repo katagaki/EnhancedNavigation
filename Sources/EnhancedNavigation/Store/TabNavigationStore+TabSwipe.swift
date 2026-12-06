@@ -2,7 +2,7 @@ import SwiftUI
 
 public extension TabNavigationStore {
     var isSwipingBetweenTabs: Bool {
-        tabSwipeNeighbour != nil || tabSwipeTranslation != 0
+        tabSwipeNeighbour != nil || isSwipingToNewTab || tabSwipeTranslation != 0
     }
 }
 
@@ -19,13 +19,17 @@ extension TabNavigationStore {
         guard let index = tabs.firstIndex(where: { $0.id == selectedTabID }) else { return }
         let isNext = translation < 0
         let destination = index + (isNext ? 1 : -1)
-        let neighbour = translation != 0 && tabs.indices.contains(destination)
+        let opensNewTab = isNext && destination == tabs.count
+        let neighbour = !opensNewTab && translation != 0 && tabs.indices.contains(destination)
             ? TabSwipeNeighbour(tabID: tabs[destination].id, isNext: isNext)
             : nil
         if neighbour != tabSwipeNeighbour {
             tabSwipeNeighbour = neighbour
         }
-        tabSwipeTranslation = neighbour == nil ? Self.rubberBanded(translation) : translation
+        if opensNewTab != isSwipingToNewTab {
+            isSwipingToNewTab = opensNewTab
+        }
+        tabSwipeTranslation = (neighbour == nil && !opensNewTab) ? Self.rubberBanded(translation) : translation
     }
 
     /// Commits when the swipe, carried on by its release velocity, would have
@@ -34,14 +38,37 @@ extension TabNavigationStore {
     /// a third of the page along.
     func endTabSwipe(velocity: CGFloat, omniboxWidth: CGFloat = .infinity) {
         let width = tabSwipePageWidth
-        guard let neighbour = tabSwipeNeighbour, width > 0 else {
-            // Past either end the page only gives a little, so the finger's
+        guard width > 0 else {
+            // Past the first tab the page only gives a little, so the finger's
             // speed is not the page's.
             cancelTabSwipe()
             return
         }
         let projected = tabSwipeTranslation + velocity * 0.2
         let threshold = min(width * 0.3, omniboxWidth > 0 ? omniboxWidth * 0.5 : .infinity)
+
+        if isSwipingToNewTab {
+            guard abs(projected) > threshold, projected < 0 else {
+                cancelTabSwipe(velocity: velocity)
+                return
+            }
+            let outgoingTabID = selectedTabID
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                isSwipingToNewTab = false
+                openTab()
+                tabSwipeNeighbour = TabSwipeNeighbour(tabID: outgoingTabID, isNext: false)
+                tabSwipeTranslation += width
+            }
+            settleTabSwipe(velocity: velocity)
+            return
+        }
+
+        guard let neighbour = tabSwipeNeighbour else {
+            cancelTabSwipe()
+            return
+        }
         guard abs(projected) > threshold, (projected < 0) == neighbour.isNext else {
             cancelTabSwipe(velocity: velocity)
             return
@@ -80,12 +107,12 @@ extension TabNavigationStore {
         } completion: { [self] in
             guard generation == tabSwipeGeneration else { return }
             tabSwipeNeighbour = nil
+            isSwipingToNewTab = false
         }
     }
 
-    /// With no tab beyond the end, the page gives a little and then resists.
-    private static func rubberBanded(_ translation: CGFloat) -> CGFloat {
-        let reach: CGFloat = 48
-        return copysign(reach * log1p(abs(translation) / reach), translation)
+    /// With no destination past the end, the page gives a little and then resists.
+    static func rubberBanded(_ translation: CGFloat, reach: CGFloat = 48) -> CGFloat {
+        copysign(reach * log1p(abs(translation) / reach), translation)
     }
 }

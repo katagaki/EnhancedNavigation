@@ -59,7 +59,7 @@ public struct AdaptiveTabContainer<
             switcher
                 // Keep the grid laid out to measure card frames, while its
                 // toolbar stays out of the glass chrome above the page.
-                .opacity(store.isShowingTabSwitcher ? 1 : 0.001)
+                .opacity(store.isShowingTabSwitcher || store.isInteractivelyOpeningOverview ? 1 : 0.001)
         } page: { width in
             page(width)
                 .overlay {
@@ -213,7 +213,7 @@ public struct AdaptiveTabContainer<
         .frame(height: toolbarControlSize)
         .glassEffect(.regular, in: .capsule)
         .anchorPreference(key: TabOmniboxBoundsKey.self, value: .bounds) { $0 }
-        .tabSwitchingGesture(for: store.selectedTabID, in: store, isEnabled: !isEditingOmnibox)
+        .tabSwitchingGesture(for: store.selectedTabID, in: store, edge: .top, isEnabled: !isEditingOmnibox)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("adaptive.omnibox")
     }
