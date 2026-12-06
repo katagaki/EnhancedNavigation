@@ -166,6 +166,78 @@ struct TabLifecycleTests {
         #expect(store.selectedTabID == b)
     }
 
+    @Test func swipingLeftPastTheLastTabOpensANewTab() {
+        let store = makeStore()
+        let first = store.selectedTabID
+        store.tabSwipePageWidth = 400
+
+        // Short drag does not create a tab.
+        store.updateTabSwipe(translation: -40)
+        #expect(store.isSwipingToNewTab)
+        #expect(store.tabSwipeTranslation == -40)
+        store.endTabSwipe(velocity: 0)
+        #expect(store.tabs.count == 1)
+        #expect(store.selectedTabID == first)
+
+        // Past threshold opens and selects a new tab.
+        store.updateTabSwipe(translation: -160)
+        #expect(store.isSwipingToNewTab)
+        store.endTabSwipe(velocity: 0)
+        #expect(store.tabs.count == 2)
+        #expect(store.selectedTabID == store.tabs[1].id)
+        #expect(!store.isSwipingToNewTab)
+        #expect(store.liveTabIDs == [first, store.tabs[1].id])
+    }
+
+    @Test func swipingRightAtTheFirstTabRubberBandsWithoutSwitching() {
+        let store = makeStore()
+        let first = store.selectedTabID
+        store.openTab(inBackground: true)
+        store.tabSwipePageWidth = 400
+
+        store.updateTabSwipe(translation: 200)
+        #expect(store.tabSwipeNeighbour == nil)
+        #expect(!store.isSwipingToNewTab)
+        #expect(store.tabSwipeTranslation > 0 && store.tabSwipeTranslation < 200)
+        store.endTabSwipe(velocity: 500)
+        #expect(store.selectedTabID == first)
+        #expect(store.tabs.count == 2)
+    }
+
+    @Test func verticalOmniboxDragOpensOverviewOrBounces() {
+        let store = makeStore()
+
+        // Bottom omnibox: dragging down bounces.
+        store.updateOverviewDrag(translation: 60, edge: .bottom)
+        #expect(store.overviewDragProgress == nil)
+        #expect(store.overviewBounceOffset > 0)
+        store.endOverviewDrag(velocity: 0, edge: .bottom)
+        #expect(!store.isShowingTabSwitcher)
+
+        // Bottom omnibox: dragging up past threshold opens overview.
+        store.updateOverviewDrag(translation: -120, edge: .bottom)
+        #expect(store.isInteractivelyOpeningOverview)
+        #expect(store.isPageClipActive)
+        store.endOverviewDrag(velocity: 0, edge: .bottom)
+        #expect(store.isShowingTabSwitcher)
+        #expect(store.isPageCollapsed)
+        #expect(store.overviewDragProgress == nil)
+
+        // Top omnibox: dragging up bounces, dragging down opens overview.
+        let padStore = makeStore()
+        padStore.updateOverviewDrag(translation: -60, edge: .top)
+        #expect(padStore.overviewDragProgress == nil)
+        #expect(padStore.overviewBounceOffset < 0)
+        padStore.endOverviewDrag(velocity: 0, edge: .top)
+        #expect(!padStore.isShowingTabSwitcher)
+
+        padStore.updateOverviewDrag(translation: 120, edge: .top)
+        #expect(padStore.isInteractivelyOpeningOverview)
+        padStore.endOverviewDrag(velocity: 0, edge: .top)
+        #expect(padStore.isShowingTabSwitcher)
+        #expect(padStore.isPageCollapsed)
+    }
+
     @Test func aTabPlayingMediaIsNeverEvicted() {
         let store = makeStore(liveTabLimit: 2)
         let a = store.selectedTabID

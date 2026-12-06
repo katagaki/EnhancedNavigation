@@ -1,24 +1,33 @@
 import SwiftUI
 
-/// Clips a page as it collapses onto a card. A shape rather than a frame:
-/// animating a frame re-lays the page out on every tick.
+/// Clips a page as it collapses onto a card or floats under an interactive 2D
+/// overview drag. A shape rather than a frame: animating a frame re-lays the
+/// page out on every tick.
 nonisolated struct CollapsingPageClipShape: Shape {
 
-    /// Where the window leaves the page's proportions for the card's. Cropping
-    /// any earlier parks the bottom edge and leaves the top one sliding down
-    /// alone, which reads as a slide rather than a zoom.
-    private static let tuckingStart: CGFloat = 0.85
-
-    var progress: CGFloat
+    var rect: CGRect
+    var cornerRadius: CGFloat
     var isActive: Bool = true
-    let expanded: CGRect
-    let collapsed: CGRect
-    let expandedRadius: CGFloat
-    let collapsedRadius: CGFloat
 
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
+    var animatableData: AnimatablePair<
+        AnimatablePair<CGFloat, CGFloat>,
+        AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat>
+    > {
+        get {
+            AnimatablePair(
+                AnimatablePair(rect.origin.x, rect.origin.y),
+                AnimatablePair(AnimatablePair(rect.size.width, rect.size.height), cornerRadius)
+            )
+        }
+        set {
+            rect = CGRect(
+                x: newValue.first.first,
+                y: newValue.first.second,
+                width: max(newValue.second.first.first, 0),
+                height: max(newValue.second.first.second, 0)
+            )
+            cornerRadius = max(newValue.second.second, 0)
+        }
     }
 
     func path(in bounds: CGRect) -> Path {
@@ -27,34 +36,10 @@ nonisolated struct CollapsingPageClipShape: Shape {
         guard isActive else {
             return Path(CGRect(x: -1_000_000, y: -1_000_000, width: 2_000_000, height: 2_000_000))
         }
-        let zoom = min(max(progress, 0), 1)
-        let width = interpolate(expanded.width, collapsed.width, zoom)
-        let rect = CGRect(
-            x: interpolate(expanded.minX, collapsed.minX, zoom),
-            y: interpolate(expanded.minY, collapsed.minY, zoom),
-            width: width,
-            height: height(atWidth: width, zoom: zoom)
-        )
         return Path(
             roundedRect: rect,
-            cornerRadius: interpolate(expandedRadius, collapsedRadius, zoom),
+            cornerRadius: cornerRadius,
             style: .continuous
         )
-    }
-
-    /// The page's proportions for most of the way, the card's by the end.
-    private func height(atWidth width: CGFloat, zoom: CGFloat) -> CGFloat {
-        guard expanded.width > 0, collapsed.width > 0 else { return expanded.height }
-        let start = CollapsingPageClipShape.tuckingStart
-        let tucking = min(max((zoom - start) / (1 - start), 0), 1)
-        return interpolate(
-            expanded.height * width / expanded.width,
-            collapsed.height * width / collapsed.width,
-            tucking * tucking * (3 - 2 * tucking)
-        )
-    }
-
-    private func interpolate(_ start: CGFloat, _ end: CGFloat, _ amount: CGFloat) -> CGFloat {
-        start + (end - start) * amount
     }
 }

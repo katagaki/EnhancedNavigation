@@ -97,7 +97,6 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
             .scaleEffect(pageScale, anchor: .topLeading)
             .offset(pageOffset)
             .clipShape(pageClipShape)
-            .animation(store.configuration.switcherAnimation, value: store.isPageCollapsed)
             // No cross-fade: the swap happens where page and
             // snapshot are pixel for pixel the same.
             .opacity(store.isPageSwappedForSnapshot ? 0 : 1)
@@ -108,13 +107,21 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
             .accessibilityHidden(store.isShowingTabSwitcher)
     }
 
-    private var selectedCardFrame: CGRect? {
-        store.isPageCollapsed ? store.collapseTarget : nil
+    private var zoomProgress: CGFloat {
+        if let drag = store.overviewDragProgress {
+            return drag
+        }
+        return store.isPageCollapsed ? 1 : 0
+    }
+
+    private var collapsedScale: CGFloat {
+        guard let card = store.collapseTarget, size.width > 0 else { return 0.48 }
+        return card.width / size.width
     }
 
     private var pageScale: CGFloat {
-        guard let card = selectedCardFrame, size.width > 0 else { return 1 }
-        return card.width / size.width
+        guard zoomProgress > 0 else { return 1 }
+        return 1 + (collapsedScale - 1) * zoomProgress
     }
 
     /// A live page shrunk off the status bar loses its top safe area, so its
@@ -122,10 +129,33 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
     /// origin is the whole offset. The snapshot standing in for it keeps the
     /// status bar band above it, which rides up out of the clip instead, so
     /// the band narrows away over the zoom rather than all at once.
+    ///
+    /// During an interactive overview drag, the shrinking page follows the
+    /// finger continuously in 2D instead of riding a fixed rail to the card.
     private var pageOffset: CGSize {
-        guard let card = selectedCardFrame else { return .zero }
-        let band = store.isPageZoomingAsSnapshot ? statusBarBand * pageScale : 0
-        return CGSize(width: card.minX, height: card.minY - band)
+        if let progress = store.overviewDragProgress {
+            let scale = pageScale
+            let translation = store.overviewDragTranslation
+            let x = size.width * (1 - scale) * 0.5 + translation.width
+            let y: CGFloat
+            if store.overviewDragEdge == .bottom {
+                let vertical = translation.height <= 0
+                    ? translation.height * 0.75
+                    : TabNavigationStore<Root, Identity>.rubberBanded(translation.height, reach: 20)
+                y = size.height * (1 - scale) + vertical
+            } else {
+                y = translation.height >= 0
+                    ? translation.height * 0.75
+                    : TabNavigationStore<Root, Identity>.rubberBanded(translation.height, reach: 20)
+            }
+            let band = store.isPageZoomingAsSnapshot ? statusBarBand * scale * progress : 0
+            return CGSize(width: x, height: y - band)
+        }
+        if store.isPageCollapsed, let card = store.collapseTarget {
+            let band = store.isPageZoomingAsSnapshot ? statusBarBand * pageScale : 0
+            return CGSize(width: card.minX, height: card.minY - band)
+        }
+        return CGSize(width: 0, height: store.overviewBounceOffset)
     }
 
     /// What of the status bar the page runs under at rest, which its snapshot
@@ -134,21 +164,39 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
         max(DisplayMetrics.safeAreaInsets.top - restingPageTop, 0)
     }
 
-    /// Only `progress` animates, so the rects it interpolates between have to
-    /// outlive the transition: hence the store's target rather than the
-    /// nil-when-open `selectedCardFrame`.
     private var pageClipShape: CollapsingPageClipShape {
-        let screen = CGRect(
-            origin: .zero,
-            size: CGSize(width: size.width, height: max(size.height, DisplayMetrics.windowHeight))
-        )
+        let screenHeight = max(size.height, DisplayMetrics.windowHeight)
+        let screen = CGRect(origin: .zero, size: CGSize(width: size.width, height: screenHeight))
+        let expandedRadius = DisplayMetrics.displayCornerRadius
+
+        if let progress = store.overviewDragProgress {
+            let scale = pageScale
+            let band = store.isPageZoomingAsSnapshot ? statusBarBand * scale * progress : 0
+            let origin = CGPoint(x: pageOffset.width, y: pageOffset.height + band)
+            let floatingRect = CGRect(
+                origin: origin,
+                size: CGSize(width: size.width * scale, height: max(size.height * scale - band, 0))
+            )
+            let radius = expandedRadius + (cardCornerRadius - expandedRadius) * progress
+            return CollapsingPageClipShape(
+                rect: floatingRect,
+                cornerRadius: radius,
+                isActive: store.isPageClipActive
+            )
+        }
+
+        if store.isPageCollapsed, let card = store.collapseTarget {
+            return CollapsingPageClipShape(
+                rect: card,
+                cornerRadius: cardCornerRadius,
+                isActive: store.isPageClipActive
+            )
+        }
+
         return CollapsingPageClipShape(
-            progress: store.isPageCollapsed ? 1 : 0,
-            isActive: store.isPageClipActive,
-            expanded: screen,
-            collapsed: store.collapseTarget ?? screen,
-            expandedRadius: DisplayMetrics.displayCornerRadius,
-            collapsedRadius: cardCornerRadius
+            rect: screen,
+            cornerRadius: expandedRadius,
+            isActive: store.isPageClipActive
         )
     }
 }
