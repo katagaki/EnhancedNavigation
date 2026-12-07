@@ -1,15 +1,13 @@
-import UIKit
+import Foundation
 
 /// Tab snapshots on disk, so cards survive a relaunch. In caches: cheap to
 /// rebuild, and no business in a backup.
 nonisolated struct TabSnapshotArchive: Sendable {
 
-    private static let compressionQuality: CGFloat = 0.8
-
     let directoryName: String
 
-    static func encode(_ image: UIImage) -> Data? {
-        image.jpegData(compressionQuality: compressionQuality)
+    static func encode(_ image: PlatformImage) -> Data? {
+        image.jpegRepresentation
     }
 
     func write(_ data: Data, for tabID: UUID) {
@@ -17,14 +15,14 @@ nonisolated struct TabSnapshotArchive: Sendable {
         try? data.write(to: url, options: .atomic)
     }
 
-    /// Decoded here rather than handed back as data: `UIImage(data:)` defers
+    /// Decoded here rather than handed back as data: `PlatformImage(data:)` defers
     /// the decode to the first draw, which would land on the main thread the
     /// first time a grid lays a card out — mid-transition.
-    func load(_ tabIDs: [UUID]) -> [UUID: UIImage] {
+    func load(_ tabIDs: [UUID]) -> [UUID: PlatformImage] {
         tabIDs.reduce(into: [:]) { loaded, tabID in
             guard let url = fileURL(for: tabID),
                   let data = try? Data(contentsOf: url),
-                  let image = UIImage(data: data)?.preparingForDisplay() else { return }
+                  let image = PlatformImage.decodedForDisplay(data) else { return }
             loaded[tabID] = image
         }
     }

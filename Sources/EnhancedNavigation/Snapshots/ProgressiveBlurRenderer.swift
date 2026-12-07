@@ -1,5 +1,4 @@
 import CoreImage.CIFilterBuiltins
-import UIKit
 
 /// Blurs an image progressively down from its top edge, so a title row reads
 /// over a busy snapshot. Rendered once per image rather than as a live
@@ -25,38 +24,38 @@ public enum ProgressiveBlurRenderer {
 
     private final class Entry {
         let displayWidth: CGFloat
-        let image: UIImage
+        let image: PlatformImage
         let isTitleBackdropLight: Bool
 
-        init(displayWidth: CGFloat, image: UIImage, isTitleBackdropLight: Bool) {
+        init(displayWidth: CGFloat, image: PlatformImage, isTitleBackdropLight: Bool) {
             self.displayWidth = displayWidth
             self.image = image
             self.isTitleBackdropLight = isTitleBackdropLight
         }
     }
 
-    private nonisolated(unsafe) static let cache = NSCache<UIImage, Entry>()
+    private nonisolated(unsafe) static let cache = NSCache<PlatformImage, Entry>()
     private nonisolated static let context = CIContext()
 
     /// The blur already rendered for `image` drawn `displayWidth` points wide.
-    public static func cached(for image: UIImage, displayWidth: CGFloat) -> UIImage? {
+    public static func cached(for image: PlatformImage, displayWidth: CGFloat) -> PlatformImage? {
         entry(for: image, displayWidth: displayWidth)?.image
     }
 
     /// Whether the blurred strip behind a title row on `image` is light, once
     /// its blur is rendered for `displayWidth`.
-    static func isTitleBackdropLight(for image: UIImage, displayWidth: CGFloat) -> Bool? {
+    static func isTitleBackdropLight(for image: PlatformImage, displayWidth: CGFloat) -> Bool? {
         entry(for: image, displayWidth: displayWidth)?.isTitleBackdropLight
     }
 
-    private static func entry(for image: UIImage, displayWidth: CGFloat) -> Entry? {
+    private static func entry(for image: PlatformImage, displayWidth: CGFloat) -> Entry? {
         guard let entry = cache.object(forKey: image),
               entry.displayWidth == displayWidth.rounded() else { return nil }
         return entry
     }
 
     /// Blurs `image` for drawing `displayWidth` points wide.
-    public static func render(_ image: UIImage, displayWidth: CGFloat) async -> UIImage? {
+    public static func render(_ image: PlatformImage, displayWidth: CGFloat) async -> PlatformImage? {
         let displayWidth = displayWidth.rounded()
         guard displayWidth > 0 else { return nil }
         let result = await Task.detached(priority: .userInitiated) {
@@ -71,10 +70,10 @@ public enum ProgressiveBlurRenderer {
     }
 
     private nonisolated static func blur(
-        _ image: UIImage,
+        _ image: PlatformImage,
         displayWidth: CGFloat
-    ) -> (image: UIImage, isTitleBackdropLight: Bool)? {
-        guard let cgImage = image.cgImage else { return nil }
+    ) -> (image: PlatformImage, isTitleBackdropLight: Bool)? {
+        guard let cgImage = image.platformCGImage else { return nil }
         let input = CIImage(cgImage: cgImage)
         let extent = input.extent
         let pixelsPerPoint = extent.width / displayWidth
@@ -101,7 +100,7 @@ public enum ProgressiveBlurRenderer {
             height: titleDepth * pixelsPerPoint
         ).intersection(extent)
         return (
-            UIImage(cgImage: rendered, scale: image.scale, orientation: image.imageOrientation),
+            image.withBlurredCGImage(rendered),
             luminance(of: output, in: titleStrip) > lightLuminance
         )
     }
@@ -125,7 +124,7 @@ public enum ProgressiveBlurRenderer {
     }
 }
 
-extension UIImage {
+extension PlatformImage {
     var widthToHeightRatio: CGFloat {
         guard size.height > 0 else { return 1 }
         return size.width / size.height

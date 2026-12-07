@@ -23,7 +23,7 @@ public struct TabSnapshotView<Root: TabRoot, Identity: TabPageIdentity, Placehol
     public var body: some View {
         if let snapshot = store.snapshots[tabID] {
             GeometryReader { proxy in
-                Image(uiImage: snapshot)
+                Image(platformImage: snapshot)
                     .resizable()
                     .frame(
                         width: proxy.size.width,
@@ -42,7 +42,7 @@ public struct TabSnapshotHeaderBlur<Root: TabRoot, Identity: TabPageIdentity>: V
 
     private let store: TabNavigationStore<Root, Identity>
     private let tabID: UUID
-    @State private var blurred: UIImage?
+    @State private var blurred: PlatformImage?
     @State private var isTitleBackdropLight: Bool?
     @State private var width: CGFloat = 0
 
@@ -55,7 +55,7 @@ public struct TabSnapshotHeaderBlur<Root: TabRoot, Identity: TabPageIdentity>: V
         let snapshot = store.snapshots[tabID]
         GeometryReader { proxy in
             if let blurred {
-                Image(uiImage: blurred)
+                Image(platformImage: blurred)
                     .resizable()
                     .frame(
                         width: proxy.size.width,

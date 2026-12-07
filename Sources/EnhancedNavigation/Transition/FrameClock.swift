@@ -1,4 +1,7 @@
 import QuartzCore
+#if os(macOS)
+import AppKit
+#endif
 
 /// Waits on the display, so work queued now has been laid out and drawn
 /// before whatever comes next starts.
@@ -30,7 +33,14 @@ private final class FrameWaiter: NSObject {
     /// The display link holds its target, which keeps this alive until the
     /// first tick invalidates it.
     func start() {
+        #if os(macOS)
+        guard let displayLink = NSScreen.main?.displayLink(target: self, selector: #selector(tick)) else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) { self.tick() }
+            return
+        }
+        #else
         let displayLink = CADisplayLink(target: self, selector: #selector(tick))
+        #endif
         displayLink.add(to: .main, forMode: .common)
         self.displayLink = displayLink
     }

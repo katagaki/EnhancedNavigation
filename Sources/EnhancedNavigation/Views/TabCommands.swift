@@ -30,7 +30,7 @@ public struct TabCommands: Commands {
                 actions?.isShowingOverview == true ? "Hide All Tabs" : "Show All Tabs",
                 "\\",
                 modifiers: [.command, .shift],
-                isEnabled: actions != nil
+                isEnabled: actions?.canToggleOverview ?? false
             ) { $0.toggleOverview() }
             command("Back", "[", isEnabled: actions?.canGoBack ?? false) { $0.goBack() }
         }
@@ -94,6 +94,7 @@ struct TabCommandActions {
     var selectAdjacentTab: (Int) -> Void
     var selectTab: (Int) -> Void
     var goBack: () -> Void
+    var canToggleOverview: Bool
     var toggleOverview: () -> Void
 }
 
@@ -105,6 +106,7 @@ extension FocusedValues {
 struct TabCommandActionsPublisher<Root: TabRoot, Identity: TabPageIdentity>: ViewModifier {
 
     let store: TabNavigationStore<Root, Identity>
+    var isOverviewEnabled = true
 
     @State private var isDismissingOverview = false
 
@@ -127,6 +129,7 @@ struct TabCommandActionsPublisher<Root: TabRoot, Identity: TabPageIdentity>: Vie
             selectAdjacentTab: { store.selectAdjacentTab(offset: $0) },
             selectTab: { store.selectTab(atPosition: $0) },
             goBack: { store.goBack() },
+            canToggleOverview: isOverviewEnabled,
             toggleOverview: toggleOverview
         )
     }
@@ -146,7 +149,7 @@ struct TabCommandActionsPublisher<Root: TabRoot, Identity: TabPageIdentity>: Vie
     }
 
     private func toggleOverview() {
-        guard !isDismissingOverview else { return }
+        guard isOverviewEnabled, !isDismissingOverview else { return }
         if store.isShowingTabSwitcher {
             store.hideTabSwitcher()
         } else {

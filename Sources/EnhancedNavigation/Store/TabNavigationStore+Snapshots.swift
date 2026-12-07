@@ -1,8 +1,8 @@
-import UIKit
+import Foundation
 
 public extension TabNavigationStore {
 
-    func setSnapshot(_ image: UIImage?, for tabID: UUID) {
+    func setSnapshot(_ image: PlatformImage?, for tabID: UUID) {
         snapshots[tabID] = image
     }
 

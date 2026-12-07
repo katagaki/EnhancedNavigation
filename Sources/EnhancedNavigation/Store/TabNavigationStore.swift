@@ -114,7 +114,7 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     /// rebuilt: the pages behind it are looked up when the tab is first shown.
     public internal(set) var tabsAwaitingPathRestore: Set<UUID> = []
 
-    public internal(set) var snapshots: [UUID: UIImage] = [:]
+    public internal(set) var snapshots: [UUID: PlatformImage] = [:]
 
     /// Called with the identifiers of tabs that have just been closed, so
     /// state kept alongside the store can be let go of too.

@@ -85,7 +85,7 @@ private struct NewTabSwipePreview<Root: TabRoot, Identity: TabPageIdentity>: Vie
             let width = store.tabSwipePageWidth
             let progress = width > 0 ? min(max(-store.tabSwipeTranslation / (width * 0.3), 0), 1) : 0
             ZStack {
-                Color(uiColor: .systemBackground)
+                Color.platformBackground
                     .ignoresSafeArea()
                 Image(systemName: "plus")
                     .font(.system(size: 28, weight: .medium))
