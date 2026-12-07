@@ -20,6 +20,8 @@ public struct TabSwitcher<
     @State private var isDismissing = false
     @State private var scrollPosition = ScrollPosition(idType: UUID.self)
     @State private var scrollLayout: SwitcherScrollLayout?
+    /// How far the window controls reach into the top bar's leading corner.
+    @State private var windowControlsWidth: CGFloat = 0
 
     public init(
         store: TabNavigationStore<Root, Identity>,
@@ -38,78 +40,115 @@ public struct TabSwitcher<
     }
 
     public var body: some View {
+        #if os(macOS)
+        grid
+            // In the content rather than the window's toolbar: the grid stays
+            // mounted under the page, where toolbar items would still show.
+            .safeAreaBar(edge: .top, spacing: 0) { macTopBar }
+            .background(Color(nsColor: .underPageBackgroundColor).ignoresSafeArea())
+            .task { await store.prewarmRestorablePaths(rebuilding: rebuildPath) }
+        #else
         NavigationStack {
-            GeometryReader { geometry in
-                ScrollView {
-                    LazyVGrid(columns: columns(for: geometry.size.width), spacing: SwitcherGrid.spacing) {
-                        ForEach(store.tabs) { tab in
-                            TabSwitcherCard(
-                                store: store,
-                                tab: tab,
-                                isSelected: tab.id == store.selectedTabID,
-                                closeLabel: strings.closeTab,
-                                previewAspectRatio: previewAspectRatio(in: geometry.size),
-                                onSelect: { select(tab.id) },
-                                onClose: { close(tab.id) },
-                                placeholderIcon: placeholderIcon,
-                                label: cardLabel
-                            )
-                            .equatable()
-                            .reorderableTab(id: tab.id, in: store)
-                        }
-                    }
-                    .padding(SwitcherGrid.spacing)
-                }
-                .scrollPosition($scrollPosition)
-                .endsTabReordering(in: store)
-                // The grid is lazy, so a card scrolled out of reach is
-                // never built and never reports the frame the page
-                // collapses onto: the zoom has nowhere to go. Kept on the
-                // selected card while the page covers the grid, so it is
-                // built and placed before the switcher is shown; not while
-                // any of it shows, where the cards would visibly jump.
-                .onChange(of: store.selectedTabID, initial: true) { _, tabID in
-                    revealCard(tabID)
-                }
-                // Scrolled away from while shown, the selected card is put
-                // back once the page has grown over the grid again.
-                .onChange(of: store.isPageClipActive) { _, _ in
-                    revealCard(store.selectedTabID)
-                }
-                .onChange(of: store.tabs.count) { _, _ in
-                    revealCard(store.selectedTabID)
-                }
-                .onScrollGeometryChange(for: SwitcherScrollLayout.self) { geometry in
-                    SwitcherScrollLayout(geometry)
-                } action: { _, layout in
-                    scrollLayout = layout
-                    revealCard(store.selectedTabID)
-                }
-            }
-            .navigationTitle(strings.title(store.tabs.count))
-            .toolbarTitleDisplayMode(.inline)
-            .toolbar { toolbarContent }
-            .background(Color(uiColor: .secondarySystemGroupedBackground).ignoresSafeArea())
+            grid
+                .navigationTitle(strings.title(store.tabs.count))
+                .toolbarTitleDisplayMode(.inline)
+                .toolbar { toolbarContent }
+                .background(Color(uiColor: .secondarySystemGroupedBackground).ignoresSafeArea())
         }
         // The grid stays mounted for the whole session, so this runs once,
         // early, and every tab is rebuilt long before one is tapped.
         .task { await store.prewarmRestorablePaths(rebuilding: rebuildPath) }
+        #endif
     }
 
+    private var grid: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                LazyVGrid(columns: columns(for: geometry.size.width), spacing: SwitcherGrid.spacing) {
+                    ForEach(store.tabs) { tab in
+                        TabSwitcherCard(
+                            store: store,
+                            tab: tab,
+                            isSelected: tab.id == store.selectedTabID,
+                            closeLabel: strings.closeTab,
+                            previewAspectRatio: previewAspectRatio(in: geometry.size),
+                            onSelect: { select(tab.id) },
+                            onClose: { close(tab.id) },
+                            placeholderIcon: placeholderIcon,
+                            label: cardLabel
+                        )
+                        .equatable()
+                        .reorderableTab(id: tab.id, in: store)
+                    }
+                }
+                .padding(SwitcherGrid.spacing)
+            }
+            .scrollPosition($scrollPosition)
+            .endsTabReordering(in: store)
+            // The grid is lazy, so a card scrolled out of reach is
+            // never built and never reports the frame the page
+            // collapses onto: the zoom has nowhere to go. Kept on the
+            // selected card while the page covers the grid, so it is
+            // built and placed before the switcher is shown; not while
+            // any of it shows, where the cards would visibly jump.
+            .onChange(of: store.selectedTabID, initial: true) { _, tabID in
+                revealCard(tabID)
+            }
+            // Scrolled away from while shown, the selected card is put
+            // back once the page has grown over the grid again.
+            .onChange(of: store.isPageClipActive) { _, _ in
+                revealCard(store.selectedTabID)
+            }
+            .onChange(of: store.tabs.count) { _, _ in
+                revealCard(store.selectedTabID)
+            }
+            .onScrollGeometryChange(for: SwitcherScrollLayout.self) { geometry in
+                SwitcherScrollLayout(geometry)
+            } action: { _, layout in
+                scrollLayout = layout
+                revealCard(store.selectedTabID)
+            }
+        }
+    }
+
+    #if os(macOS)
+    private var macTopBar: some View {
+        HStack(spacing: 12) {
+            closeAllMenu
+                .menuIndicator(.hidden)
+                .fixedSize()
+            Spacer()
+            Text(strings.title(store.tabs.count))
+                .font(.headline)
+            Spacer()
+            if TopTrailingItem.self != EmptyView.self {
+                topTrailingItem
+            }
+            newTabButton
+            Button {
+                store.hideTabSwitcher()
+            } label: {
+                Image(systemName: "checkmark")
+            }
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel("Done")
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .padding(.leading, max(16, windowControlsWidth))
+        .padding(.trailing, 16)
+        .padding(.vertical, 10)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.containerCornerInsets.topLeading.width
+        } action: { width in
+            windowControlsWidth = width
+        }
+    }
+    #else
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Menu {
-                Button(role: .destructive) {
-                    withAnimation(.smooth.speed(1.5)) {
-                        store.closeAll()
-                    }
-                } label: {
-                    Label(strings.closeAll, systemImage: "xmark.square.fill")
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-            }
+            closeAllMenu
         }
         if TopTrailingItem.self != EmptyView.self {
             ToolbarItem(placement: .topBarTrailing) {
@@ -133,6 +172,22 @@ public struct TabSwitcher<
             ToolbarItem(placement: .bottomBar) {
                 doneButton
             }
+        }
+    }
+
+    #endif
+
+    private var closeAllMenu: some View {
+        Menu {
+            Button(role: .destructive) {
+                withAnimation(.smooth.speed(1.5)) {
+                    store.closeAll()
+                }
+            } label: {
+                Label(strings.closeAll, systemImage: "xmark.square.fill")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
         }
     }
 
@@ -194,7 +249,7 @@ public struct TabSwitcher<
     }
 
     private var usesWideLayout: Bool {
-        #if targetEnvironment(macCatalyst)
+        #if targetEnvironment(macCatalyst) || os(macOS)
         true
         #else
         UIDevice.current.userInterfaceIdiom == .pad

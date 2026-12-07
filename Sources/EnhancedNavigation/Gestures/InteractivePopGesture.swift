@@ -1,6 +1,6 @@
 import SwiftUI
 
-#if !os(visionOS)
+#if os(iOS)
 /// Keeps the swipe-back gestures working with the navigation bar hidden.
 /// `UINavigationController` disables its own recognisers when the bar goes
 /// away, so they are taken back over: both the edge swipe and the
@@ -151,7 +151,7 @@ public extension View {
         onBegin: @escaping () -> Void,
         onEnd: @escaping (_ cancelled: Bool) -> Void
     ) -> some View {
-        #if os(visionOS)
+        #if !os(iOS)
         self
         #else
         background {

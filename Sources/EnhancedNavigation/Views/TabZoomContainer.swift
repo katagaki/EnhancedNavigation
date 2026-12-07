@@ -217,7 +217,7 @@ private struct TabPageSnapshotStandIn<Root: TabRoot, Identity: TabPageIdentity>:
                 VStack(spacing: 0) {
                     edge(of: snapshot, row: .top)
                         .frame(height: top)
-                    Image(uiImage: snapshot)
+                    Image(platformImage: snapshot)
                         .resizable()
                         .frame(
                             width: proxy.size.width,
@@ -230,7 +230,7 @@ private struct TabPageSnapshotStandIn<Root: TabRoot, Identity: TabPageIdentity>:
                         .frame(maxHeight: .infinity)
                 }
             }
-            .background(Color(uiColor: .systemBackground))
+            .background(Color.platformBackground)
             // Faded as one picture: faded piece by piece, its backing fades
             // in a layer of its own and washes the live page out with white.
             .compositingGroup()
@@ -244,8 +244,8 @@ private struct TabPageSnapshotStandIn<Root: TabRoot, Identity: TabPageIdentity>:
     }
 
     @ViewBuilder
-    private func edge(of snapshot: UIImage, row: Row) -> some View {
-        if let image = snapshot.cgImage, let strip = image.cropping(to: CGRect(
+    private func edge(of snapshot: PlatformImage, row: Row) -> some View {
+        if let image = snapshot.platformCGImage, let strip = image.cropping(to: CGRect(
             x: 0,
             y: row == .top ? 0 : image.height - 1,
             width: row == .top ? image.width : 1,

@@ -1,4 +1,8 @@
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 public enum WindowSnapshotter {
 
@@ -10,6 +14,7 @@ public enum WindowSnapshotter {
     /// now, scaled down to `width` points across. The home indicator band is
     /// kept: a bottom bar's glass runs down into it, and a page grown back out
     /// as its snapshot would otherwise lose that band until the swap.
+    #if canImport(UIKit)
     public static func captureVisiblePage(width targetWidth: CGFloat) -> UIImage? {
         guard let window = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.keyWindow })
@@ -42,4 +47,17 @@ public enum WindowSnapshotter {
             )
         }
     }
+    #else
+    /// Captures the key window's content below the title bar. Views drawn out
+    /// of process, such as a web view's page, may not appear; apps hand those
+    /// tabs in with `setSnapshot(_:for:)` instead.
+    public static func captureVisiblePage(width targetWidth: CGFloat) -> NSImage? {
+        guard let view = NSApp.keyWindow?.contentView, view.bounds.width > 0,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let cgImage = rep.cgImage else { return nil }
+        let scale = targetWidth / view.bounds.width
+        return NSImage(cgImage: cgImage, size: NSSize(width: targetWidth, height: view.bounds.height * scale))
+    }
+    #endif
 }

@@ -70,10 +70,7 @@ struct TabSwitcherCard<Root: TabRoot, Identity: TabPageIdentity, Label: View>: V
         }
         .offset(x: dragOffset)
         .opacity(isCardShown ? closeProgress : 0.001)
-        .gesture(TabCloseSwipeGesture(
-            onChange: updateCloseDrag(translation:),
-            onEnd: endCloseDrag(translation:)
-        ))
+        .closeSwipeGesture(onChange: updateCloseDrag(translation:), onEnd: endCloseDrag(translation:))
         .buttonStyle(.plain)
         .accessibilityIdentifier("switcher.card")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -118,6 +115,19 @@ struct TabSwitcherCard<Root: TabRoot, Identity: TabPageIdentity, Label: View>: V
     }
 }
 
+private extension View {
+    /// Touch only: a Mac card closes with its close button.
+    @ViewBuilder
+    func closeSwipeGesture(onChange: @escaping (CGFloat) -> Void, onEnd: @escaping (CGFloat) -> Void) -> some View {
+        #if os(iOS)
+        gesture(TabCloseSwipeGesture(onChange: onChange, onEnd: onEnd))
+        #else
+        self
+        #endif
+    }
+}
+
+#if os(iOS)
 /// A UIKit pan rather than a `DragGesture`: a drag recognizes in any direction
 /// and then holds the grid's scroll view off for the rest of the touch, so a
 /// scroll that strayed slightly sideways stopped scrolling at all. This one
@@ -171,6 +181,7 @@ private struct TabCloseSwipeGesture: UIGestureRecognizerRepresentable {
         }
     }
 }
+#endif
 
 /// Compared on what the card draws, not its actions: the switcher hands in new
 /// closures every pass, so every card would redraw whenever any tab changed.

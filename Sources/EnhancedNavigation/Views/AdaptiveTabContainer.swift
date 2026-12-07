@@ -2,6 +2,14 @@ import SwiftUI
 
 /// Uses the card zoom on iPhone and a persistent Safari-style tab strip on iPad
 /// and Mac Catalyst. The tab store and each tab's navigation stack are shared.
+public extension View {
+    /// Leaves the wide layout's tab overview out: no overview button, and
+    /// Show All Tabs is disabled. iPhone's zoom layout ignores it.
+    func tabOverviewDisabled(_ disabled: Bool = true) -> some View {
+        environment(\.isTabOverviewEnabled, !disabled)
+    }
+}
+
 public struct AdaptiveTabContainer<
     Root: TabRoot,
     Identity: TabPageIdentity,
@@ -20,6 +28,7 @@ public struct AdaptiveTabContainer<
 
     @Environment(\.tabOmniboxEditor) private var omniboxEditor
     @Environment(\.tabOmniboxPopup) private var omniboxPopup
+    @Environment(\.isTabOverviewEnabled) private var isOverviewEnabled
 
     /// How far the window controls reach into the toolbar's leading corner.
     @State private var windowControlsWidth: CGFloat = 0
@@ -103,12 +112,12 @@ public struct AdaptiveTabContainer<
                             .transition(.opacity)
                     }
                 }
-                .background(Color(uiColor: .systemBackground))
+                .background(Color.platformBackground)
                 .onTabSelectionChange(in: store) { _, _ in endOmniboxEditing() }
         }
         // Outside the zoom, so the commands stay available while the page is
         // hidden behind the overview.
-        .modifier(TabCommandActionsPublisher(store: store))
+        .modifier(TabCommandActionsPublisher(store: store, isOverviewEnabled: isOverviewEnabled))
     }
 
     private var isEditingOmnibox: Bool {
@@ -230,6 +239,7 @@ public struct AdaptiveTabContainer<
                 label.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             .keyboardShortcut("l", modifiers: .command)
             .accessibilityIdentifier("adaptive.omnibox.edit")
         } else {
@@ -273,13 +283,16 @@ public struct AdaptiveTabContainer<
             .glassEffect(.regular.interactive(), in: .circle)
     }
 
+    @ViewBuilder
     private var overviewButton: some View {
-        Button("Show All Tabs", systemImage: "square.on.square") {
-            store.showTabOverview()
+        if isOverviewEnabled {
+            Button("Show All Tabs", systemImage: "square.on.square") {
+                store.showTabOverview()
+            }
+            .labelStyle(.iconOnly)
+            .frame(width: toolbarControlSize, height: toolbarControlSize)
+            .glassEffect(.regular.interactive(), in: .circle)
         }
-        .labelStyle(.iconOnly)
-        .frame(width: toolbarControlSize, height: toolbarControlSize)
-        .glassEffect(.regular.interactive(), in: .circle)
     }
 
     private var toolbarControlSize: CGFloat { 40 }
@@ -373,7 +386,7 @@ public struct AdaptiveTabContainer<
     }
 
     private static var usesWideTabs: Bool {
-        #if targetEnvironment(macCatalyst)
+        #if targetEnvironment(macCatalyst) || os(macOS)
         true
         #else
         UIDevice.current.userInterfaceIdiom == .pad
@@ -381,7 +394,7 @@ public struct AdaptiveTabContainer<
     }
 
     private static var separatesOmniboxAccessory: Bool {
-        #if targetEnvironment(macCatalyst)
+        #if targetEnvironment(macCatalyst) || os(macOS)
         false
         #else
         true

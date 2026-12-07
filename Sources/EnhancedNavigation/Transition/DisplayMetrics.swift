@@ -1,6 +1,11 @@
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 public enum DisplayMetrics {
+#if canImport(UIKit)
 
     /// The key window's safe area, which is the region a tab snapshot covers.
     public static var safeAreaInsets: UIEdgeInsets {
@@ -29,4 +34,14 @@ public enum DisplayMetrics {
             .max() ?? 0
         return topInset > 20 ? 55 : 0
     }
+#else
+    /// A Mac window's content has no safe area to leave out of a snapshot.
+    public static var safeAreaInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
+    public static var windowHeight: CGFloat {
+        NSApp.keyWindow?.contentView?.bounds.height ?? 0
+    }
+
+    public static var displayCornerRadius: CGFloat { 0 }
+#endif
 }

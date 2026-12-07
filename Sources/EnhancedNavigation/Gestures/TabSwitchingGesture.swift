@@ -25,7 +25,7 @@ public extension View {
         edge: TabOmniboxEdge = .bottom,
         isEnabled: Bool = true
     ) -> some View {
-        #if os(visionOS)
+        #if !os(iOS)
         self
         #else
         modifier(TabSwitchingGestureModifier(store: store, tabID: tabID, edge: edge, isEnabled: isEnabled))
@@ -33,7 +33,7 @@ public extension View {
     }
 }
 
-#if !os(visionOS)
+#if os(iOS)
 /// Reads the store in its own body rather than in whatever builds the bar,
 /// which is usually a tab's whole page: the selection a swipe commits would
 /// otherwise rebuild it on the frame the pages start to settle.
@@ -79,7 +79,7 @@ private struct TabSwitchingGestureModifier<Root: TabRoot, Identity: TabPageIdent
 }
 #endif
 
-#if !os(visionOS)
+#if os(iOS)
 /// Continuous 2D pan gesture on the omnibox:
 /// - Tracks horizontal drags for switching tabs (and opening a new tab past the last).
 /// - Tracks vertical/diagonal drags continuously in 2D for lifting into the tab overview,

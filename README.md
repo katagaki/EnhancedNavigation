@@ -9,9 +9,9 @@ Safari-style tabs for SwiftUI, each tab with its own `NavigationPath`.
 | `TabPageIdentity` | What a page reports about itself. Its `pathToken` re-pushes the page after a relaunch. |
 | `LiveTabStack` | Mounts recently used tabs and hides the rest. |
 | `TabZoomContainer`, `TabSwitcher` | A full-screen tab grid the page zooms down onto. |
-| `AdaptiveTabContainer` | Keeps the iPhone zoom UI and adds a Safari-style tab strip and card overview on iPad and Mac Catalyst. |
+| `AdaptiveTabContainer` | Keeps the iPhone zoom UI and adds a Safari-style tab strip and card overview on iPad and Mac. |
 | `.tabBottomBar { }` | A custom bottom bar laid out like the system `.bottomBar`. |
-| `TabCommands` | Safari's tab commands and keyboard shortcuts in the iPad and Catalyst menu bar. |
+| `TabCommands` | Safari's tab commands and keyboard shortcuts in the iPad and Mac menu bar. |
 | `.tabOmniboxEditing`, `.tabOmniboxPopup` | An editable wide-layout omnibox with a suggestions panel beneath it. |
 | `.interactivePopGesture(for:)` | Keeps swipe back working with the navigation bar hidden. |
 
@@ -74,11 +74,16 @@ AdaptiveTabContainer(store: store, cardCornerRadius: TabSwitcherCardMetrics.corn
 The wide layout shows a tab strip after a second tab opens. Its page zooms into
 the selected overview card with the same transition as iPhone. Overview cards
 follow the iPad or Catalyst window's aspect ratio as it rotates or resizes.
-Native macOS is not currently a package target; Mac Catalyst uses the wide
-layout. On iPad and
-Catalyst, register each tab's page controls with `.registersTabBarItems(for:in:)`
-so the top bar shows
-them. The bottom bar remains the iPhone presentation.
+Mac Catalyst and native macOS use the wide layout. On iPad and Mac, register
+each tab's page controls with `.registersTabBarItems(for:in:)` so the top bar
+shows them. The bottom bar remains the iPhone presentation.
+
+On native macOS the touch gestures (omnibox swipes, swiping a card closed,
+swipe back) are left out, and the overview's top bar is drawn in the window
+content rather than its toolbar. Web views and other content drawn out of
+process come out blank in a window snapshot; hand those cards in with
+`setSnapshot(_:for:)`. To leave the overview out of the wide layout, so the tab
+strip is the only way between tabs, apply `.tabOverviewDisabled()`.
 
 To let people type into the wide layout's omnibox, attach
 `.tabOmniboxEditing(isEditing:field:)`. Tapping the omnibox, or pressing

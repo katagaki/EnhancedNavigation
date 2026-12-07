@@ -20,6 +20,10 @@ private struct TabOmniboxPopupKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    /// Off, the wide layout has no overview button and Show All Tabs does
+    /// nothing: the tab strip is the only way between tabs.
+    @Entry var isTabOverviewEnabled = true
+
     var tabOmniboxEditor: TabOmniboxEditor? {
         get { self[TabOmniboxEditorKey.self] }
         set { self[TabOmniboxEditorKey.self] = newValue }

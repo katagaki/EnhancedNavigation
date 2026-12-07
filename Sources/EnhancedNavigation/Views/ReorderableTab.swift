@@ -129,7 +129,7 @@ private struct TabReorderCancellationObserver<Root: TabRoot, Identity: TabPageId
     let animation: Animation
 
     func body(content: Content) -> some View {
-        if #available(iOS 27, visionOS 27, *) {
+        if #available(iOS 27, macOS 27, visionOS 27, *) {
             content.onDragSessionUpdated { session in
                 guard case .ended = session.phase else { return }
                 withAnimation(animation) {
