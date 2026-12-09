@@ -28,11 +28,29 @@ struct HarnessPage<Content: View>: View {
             .padding(.bottom, 24)
         }
         .background(Color(.systemGroupedBackground))
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .modifier(HarnessNavigationBar(title: identity.title))
         .interactivePopGesture(for: store)
         .onAppear {
             guard let tabID else { return }
             store.setPageIdentity(identity, for: tabID)
+        }
+    }
+}
+
+/// Hidden, as the bottom bar names the page; `-NavigationTitle inline` or
+/// `large` shows the system bar instead, for the zoom tests.
+private struct HarnessNavigationBar: ViewModifier {
+
+    let title: String
+
+    func body(content: Content) -> some View {
+        switch UserDefaults.standard.string(forKey: "NavigationTitle") {
+        case "inline":
+            content.navigationTitle(title).toolbarTitleDisplayMode(.inline)
+        case "large":
+            content.navigationTitle(title).toolbarTitleDisplayMode(.large)
+        default:
+            content.toolbarVisibility(.hidden, for: .navigationBar)
         }
     }
 }
