@@ -41,6 +41,7 @@ public struct TabZoomContainer<Root: TabRoot, Identity: TabPageIdentity, Switche
                     .modifier(TabZoomPlacement(
                         store: store,
                         size: proxy.size,
+                        origin: proxy.frame(in: .global).origin,
                         cardCornerRadius: cardCornerRadius
                     ))
             }
@@ -64,6 +65,9 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
 
     let store: TabNavigationStore<Root, Identity>
     let size: CGSize
+    /// Where the container sits in the window, which is where cards report
+    /// their frames: under a safe area it is not the window's origin.
+    let origin: CGPoint
     let cardCornerRadius: CGFloat
 
     /// Where the page's top sits in the window at rest. A page run edge to
@@ -114,8 +118,12 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
         return store.isPageCollapsed ? 1 : 0
     }
 
+    private var collapseTarget: CGRect? {
+        store.collapseTarget?.offsetBy(dx: -origin.x, dy: -origin.y)
+    }
+
     private var collapsedScale: CGFloat {
-        guard let card = store.collapseTarget, size.width > 0 else { return 0.48 }
+        guard let card = collapseTarget, size.width > 0 else { return 0.48 }
         return card.width / size.width
     }
 
@@ -151,7 +159,7 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
             let band = store.isPageZoomingAsSnapshot ? statusBarBand * scale * progress : 0
             return CGSize(width: x, height: y - band)
         }
-        if store.isPageCollapsed, let card = store.collapseTarget {
+        if store.isPageCollapsed, let card = collapseTarget {
             let band = store.isPageZoomingAsSnapshot ? statusBarBand * pageScale : 0
             return CGSize(width: card.minX, height: card.minY - band)
         }
@@ -185,7 +193,7 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
             )
         }
 
-        if store.isPageCollapsed, let card = store.collapseTarget {
+        if store.isPageCollapsed, let card = collapseTarget {
             return CollapsingPageClipShape(
                 rect: card,
                 cornerRadius: cardCornerRadius,
@@ -271,8 +279,11 @@ public extension View {
         background {
             GeometryReader { proxy in
                 Color.clear
+                    // In the window rather than the container's named space,
+                    // which does not reach through the switcher's
+                    // `NavigationStack`.
                     .onChange(
-                        of: proxy.frame(in: .named(TabZoomCoordinateSpace.name)),
+                        of: proxy.frame(in: .global),
                         initial: true
                     ) { _, frame in
                         store.setCardFrame(frame, for: id)
