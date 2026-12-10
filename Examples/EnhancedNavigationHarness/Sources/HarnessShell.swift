@@ -19,6 +19,15 @@ struct HarnessShell: View {
         return width > 0 ? CGFloat(width) : nil
     }
 
+    // `-ZoomSafeArea top` keeps the pages below the status bar, the way an
+    // app with its own top bar lays them out.
+    private var ignoredEdges: Edge.Set {
+        if usesWideTabs { return [] }
+        return UserDefaults.standard.string(forKey: "ZoomSafeArea") == "top" ? .bottom : .all
+    }
+
+    @State private var zoomProbe = ZoomProbe()
+
     var body: some View {
         AdaptiveTabContainer(store: store, cardCornerRadius: TabSwitcherCardMetrics.cornerRadius) {
             HarnessSwitcher()
@@ -28,15 +37,42 @@ struct HarnessShell: View {
             }
             // Edge to edge, or the snapshot carries blank status bar and home
             // indicator bands into the card.
-            .ignoresSafeArea(.container, edges: usesWideTabs ? [] : .all)
+            .ignoresSafeArea(.container, edges: ignoredEdges)
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { [zoomProbe] frame in
+                zoomProbe.pageFrame = frame
+            }
         } tabLabel: { tab in
             let identity = tab.pageIdentity ?? tab.root.identity
             Label(identity.title, systemImage: identity.symbolName)
         }
-        .ignoresSafeArea(.container, edges: usesWideTabs ? [] : .all)
+        .ignoresSafeArea(.container, edges: ignoredEdges)
         .frame(width: previewWidth)
+        .overlay(alignment: .top) { pageFrameReadOut }
         .task { store.loadPersistedSnapshots() }
     }
+
+    /// Where the tab stack sits in the window, zoomed or not, and the status
+    /// bar's height, for the UI tests: the stack itself is hidden from
+    /// accessibility while the switcher shows.
+    @ViewBuilder
+    private var pageFrameReadOut: some View {
+        if UserDefaults.standard.bool(forKey: "ZoomProbe") {
+            let frame = zoomProbe.pageFrame
+            let values = [frame.minX, frame.minY, frame.width, frame.height, DisplayMetrics.safeAreaInsets.top]
+            Text(values.map { String(format: "%.1f", $0) }.joined(separator: " "))
+                .font(.system(size: 1))
+                .foregroundStyle(.clear)
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("zoom.pageFrame")
+        }
+    }
+}
+
+@Observable
+final class ZoomProbe {
+    var pageFrame = CGRect.zero
 }
 
 /// One tab: its own stack, with the bottom bar on iPhone and page controls
