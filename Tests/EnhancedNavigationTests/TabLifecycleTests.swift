@@ -166,6 +166,34 @@ struct TabLifecycleTests {
         #expect(store.selectedTabID == b)
     }
 
+    @Test func preparedTabIsPrivateUntilTheSwipeCommits() async {
+        var configuration = makeConfiguration(liveTabLimit: 1)
+        configuration.preloadsNewTab = true
+        let store = TestStore(configuration: configuration)
+        let first = store.selectedTabID
+        store.tabSwipePageWidth = 400
+        #expect(store.shouldPreloadNewTab)
+        let prepared = TestStore.Tab()
+        store.preparedTab = prepared
+        store.setPageIdentity(.home, for: prepared.id)
+        store.updateTabSwipe(translation: -40)
+        store.endTabSwipe(velocity: 0)
+        await store.flushPersistence()
+        #expect(store.preparedTab?.id == prepared.id)
+        #expect(store.liveTabIDs == [first])
+        #expect(TestStore.restored(configuration: configuration).tabs.map(\.id) == [first])
+
+        store.updateTabSwipe(translation: -180)
+        store.endTabSwipe(velocity: 0)
+        await store.flushPersistence()
+        #expect(store.preparedTab == nil)
+        #expect(store.selectedTabID == prepared.id)
+        #expect(store.selectedTab.pageIdentity == .home)
+        #expect(store.liveTabIDs == [prepared.id])
+        await store.flushPersistence()
+        #expect(TestStore.restored(configuration: configuration).selectedTabID == prepared.id)
+    }
+
     @Test func swipingLeftPastTheLastTabOpensANewTab() {
         let store = makeStore()
         let first = store.selectedTabID

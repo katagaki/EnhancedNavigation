@@ -21,21 +21,39 @@ public struct LiveTabStack<Root: TabRoot, Identity: TabPageIdentity, Content: Vi
         // Reads only which tabs are mounted: the selection and the swipe are
         // read per tab below, so neither re-runs `content` for every tab.
         let mountedTabIDs = store.mountedTabIDs
-        ZStack {
-            ForEach(store.tabs) { tab in
+        var pages = store.tabs.filter { mountedTabIDs.contains($0.id) }
+        if let prepared = store.preparedTab {
+            pages.append(prepared)
+        }
+        return ZStack {
+            ForEach(pages) { tab in
                 // A swipe mounts the tab beside the selected one, so the page
                 // it uncovers is the real one and stays put once selected.
-                if mountedTabIDs.contains(tab.id) {
-                    content(tab)
-                        .modifier(TabSwipePlacement(store: store, tabID: tab.id))
-                }
+                content(tab)
+                    .modifier(TabSwipePlacement(store: store, tabID: tab.id))
             }
             NewTabSwipePreview(store: store)
         }
+        .background(Color.platformBackground.ignoresSafeArea())
+        .modifier(NewTabPreloader(store: store))
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { width in
             store.tabSwipePageWidth = width
+        }
+    }
+}
+
+private struct NewTabPreloader<Root: TabRoot, Identity: TabPageIdentity>: ViewModifier {
+    let store: TabNavigationStore<Root, Identity>
+
+    func body(content: Content) -> some View {
+        let shouldPrepare = store.shouldPreloadNewTab
+        content.task(id: shouldPrepare) {
+            guard shouldPrepare else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, store.shouldPreloadNewTab else { return }
+            store.preparedTab = .init()
         }
     }
 }
@@ -51,17 +69,21 @@ private struct TabSwipePlacement<Root: TabRoot, Identity: TabPageIdentity>: View
     func body(content: Content) -> some View {
         let isSelected = tabID == store.selectedTabID
         let isNeighbour = store.tabSwipeNeighbour?.tabID == tabID
+        let isPrepared = store.preparedTab?.id == tabID
         content
-            .offset(x: offset(isSelected: isSelected))
-            .opacity(isSelected || isNeighbour ? 1 : 0)
-            .allowsHitTesting(isSelected)
+            .offset(x: offset(isSelected: isSelected, isPrepared: isPrepared))
+            .opacity(isSelected || isNeighbour || isPrepared ? 1 : 0)
+            .allowsHitTesting(isSelected && !store.isFinishingNewTabSwipe)
             // A zero-opacity tab still publishes its accessibility
             // elements; collapsing the subtree takes them out.
             .accessibilityElement(children: isSelected ? .contain : .ignore)
             .accessibilityHidden(!isSelected)
     }
 
-    private func offset(isSelected: Bool) -> CGFloat {
+    private func offset(isSelected: Bool, isPrepared: Bool) -> CGFloat {
+        if isPrepared {
+            return store.tabSwipePageWidth + (store.isSwipingToNewTab ? store.tabSwipeTranslation : 0)
+        }
         // Checked before the translation is read, so the tabs left out of
         // the swipe are not invalidated on every frame of it.
         if isSelected {
@@ -81,7 +103,7 @@ private struct NewTabSwipePreview<Root: TabRoot, Identity: TabPageIdentity>: Vie
     let store: TabNavigationStore<Root, Identity>
 
     var body: some View {
-        if store.isSwipingToNewTab {
+        if store.isSwipingToNewTab && store.preparedTab == nil {
             let width = store.tabSwipePageWidth
             let progress = width > 0 ? min(max(-store.tabSwipeTranslation / (width * 0.3), 0), 1) : 0
             ZStack {
