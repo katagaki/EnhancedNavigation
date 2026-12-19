@@ -14,10 +14,11 @@ extension TabNavigationStore {
     }
 
     var canBeginTabSwipe: Bool {
-        !isInteractivelyPopping && !isShowingTabSwitcher && !isPageClipActive
+        !isFinishingNewTabSwipe && !isInteractivelyPopping && !isShowingTabSwitcher && !isPageClipActive
     }
 
     func updateTabSwipe(translation: CGFloat) {
+        guard !isFinishingNewTabSwipe else { return }
         // A new swipe takes over from one still settling, whose completion
         // would otherwise take the page it uncovers away mid-swipe.
         tabSwipeGeneration += 1
@@ -57,17 +58,16 @@ extension TabNavigationStore {
                 cancelTabSwipe(velocity: velocity)
                 return
             }
+            if configuration.preloadsNewTab {
+                settleTabSwipe(velocity: velocity, openingFrom: selectedTabID)
+                return
+            }
             let outgoingTabID = selectedTabID
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
                 isSwipingToNewTab = false
-                if let preparedTab {
-                    self.preparedTab = nil
-                    _ = appendTab(preparedTab, inBackground: false)
-                } else {
-                    openTab()
-                }
+                openTab()
                 tabSwipeNeighbour = TabSwipeNeighbour(tabID: outgoingTabID, isNext: false)
                 tabSwipeTranslation += width
             }
@@ -98,26 +98,41 @@ extension TabNavigationStore {
     }
 
     func cancelTabSwipe(velocity: CGFloat = 0) {
-        guard isSwipingBetweenTabs else { return }
+        guard !isFinishingNewTabSwipe, isSwipingBetweenTabs else { return }
         settleTabSwipe(velocity: velocity)
     }
 
     /// Springs from the speed the finger let go at, so a flick carries on
     /// into the settle rather than stopping dead and starting again.
-    private func settleTabSwipe(velocity: CGFloat) {
+    private func settleTabSwipe(velocity: CGFloat, openingFrom origin: UUID? = nil) {
+        let target = origin == nil ? 0 : -tabSwipePageWidth
+        if origin != nil {
+            isFinishingNewTabSwipe = true
+        }
         tabSwipeGeneration += 1
         let generation = tabSwipeGeneration
         // A spring's initial velocity is a fraction of the distance it covers
         // per second. Bounded, as a page released just short of rest would
         // otherwise be flung off it.
-        let distance = -tabSwipeTranslation
+        let distance = target - tabSwipeTranslation
         let relativeVelocity = abs(distance) < 1 ? 0 : min(max(velocity / distance, -12), 12)
         withAnimation(.interpolatingSpring(duration: 0.35, bounce: 0, initialVelocity: relativeVelocity)) {
-            tabSwipeTranslation = 0
+            tabSwipeTranslation = target
         } completion: { [self] in
             guard generation == tabSwipeGeneration else { return }
-            tabSwipeNeighbour = nil
-            isSwipingToNewTab = false
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                tabSwipeNeighbour = nil
+                isSwipingToNewTab = false
+                guard let origin else { return }
+                isFinishingNewTabSwipe = false
+                tabSwipeTranslation = 0
+                guard origin == selectedTabID, tabs.last?.id == origin else { return }
+                let incoming = preparedTab ?? Tab()
+                preparedTab = nil
+                _ = appendTab(incoming, inBackground: false)
+            }
         }
     }
 

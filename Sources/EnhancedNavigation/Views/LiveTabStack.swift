@@ -69,18 +69,21 @@ private struct TabSwipePlacement<Root: TabRoot, Identity: TabPageIdentity>: View
     func body(content: Content) -> some View {
         let isSelected = tabID == store.selectedTabID
         let isNeighbour = store.tabSwipeNeighbour?.tabID == tabID
-        let isPreview = store.preparedTab?.id == tabID && store.isSwipingToNewTab
+        let isPrepared = store.preparedTab?.id == tabID
         content
-            .offset(x: isPreview ? store.tabSwipeTranslation + store.tabSwipePageWidth : offset(isSelected: isSelected))
-            .opacity(isSelected || isNeighbour || isPreview ? 1 : 0)
-            .allowsHitTesting(isSelected)
+            .offset(x: offset(isSelected: isSelected, isPrepared: isPrepared))
+            .opacity(isSelected || isNeighbour || isPrepared ? 1 : 0)
+            .allowsHitTesting(isSelected && !store.isFinishingNewTabSwipe)
             // A zero-opacity tab still publishes its accessibility
             // elements; collapsing the subtree takes them out.
             .accessibilityElement(children: isSelected ? .contain : .ignore)
             .accessibilityHidden(!isSelected)
     }
 
-    private func offset(isSelected: Bool) -> CGFloat {
+    private func offset(isSelected: Bool, isPrepared: Bool) -> CGFloat {
+        if isPrepared {
+            return store.tabSwipePageWidth + (store.isSwipingToNewTab ? store.tabSwipeTranslation : 0)
+        }
         // Checked before the translation is read, so the tabs left out of
         // the swipe are not invalidated on every frame of it.
         if isSelected {

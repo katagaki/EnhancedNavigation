@@ -185,6 +185,7 @@ struct TabLifecycleTests {
 
         store.updateTabSwipe(translation: -180)
         store.endTabSwipe(velocity: 0)
+        await store.flushPersistence()
         #expect(store.preparedTab == nil)
         #expect(store.selectedTabID == prepared.id)
         #expect(store.selectedTab.pageIdentity == .home)

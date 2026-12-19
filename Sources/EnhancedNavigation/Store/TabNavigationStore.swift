@@ -79,7 +79,7 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     /// True while swiping left past the last tab to open a new tab.
     public internal(set) var isSwipingToNewTab = false
     public internal(set) var tabSwipeTranslation: CGFloat = 0
-    @ObservationIgnored var tabSwipePageWidth: CGFloat = 0
+    var tabSwipePageWidth: CGFloat = 0
     @ObservationIgnored var tabSwipeGeneration = 0
 
     /// The live tabs and a swipe's neighbour: what `LiveTabStack` keeps
@@ -88,6 +88,7 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     /// mounted does not rebuild every tab's content mid-swipe.
     var mountedTabIDs: Set<UUID> = []
     var preparedTab: Tab?
+    var isFinishingNewTabSwipe = false
 
     /// Routed through the store rather than a preference: a switcher's
     /// NavigationStack does not propagate preferences out to the shell.
