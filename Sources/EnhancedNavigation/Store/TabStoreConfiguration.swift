@@ -20,6 +20,9 @@ public struct TabStoreConfiguration {
     /// Fades the snapshot a page grows back as off the live page underneath.
     public var snapshotFadeAnimation: Animation
 
+    /// Mount one extra root offscreen. Its appearance callbacks run before selection.
+    public var preloadsNewTab: Bool
+
     public var frequentlyVisitedLimit: Int
 
     public init(
@@ -29,8 +32,10 @@ public struct TabStoreConfiguration {
         snapshotWidth: CGFloat = 200,
         switcherAnimation: Animation = .smooth(duration: 0.34),
         snapshotFadeAnimation: Animation = .easeOut(duration: 0.2),
-        frequentlyVisitedLimit: Int = 8
+        frequentlyVisitedLimit: Int = 8,
+        preloadsNewTab: Bool = false
     ) {
+        self.preloadsNewTab = preloadsNewTab
         self.liveTabLimit = liveTabLimit
         self.persistenceKeyPrefix = persistenceKeyPrefix
         self.snapshotDirectoryName = snapshotDirectoryName

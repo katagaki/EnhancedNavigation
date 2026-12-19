@@ -24,9 +24,12 @@ public extension TabNavigationStore {
 
     @discardableResult
     func openTab(at root: Root = .newTabRoot, inBackground: Bool = false) -> UUID {
-        let tab = Tab(root: root)
+        appendTab(Tab(root: root), inBackground: inBackground)
+    }
+
+    internal func appendTab(_ tab: Tab, inBackground: Bool) -> UUID {
         tabs.append(tab)
-        recordVisit(root)
+        recordVisit(tab.root)
         if !inBackground {
             selectedTabID = tab.id
             markLive(tab.id)
@@ -81,6 +84,11 @@ public extension TabNavigationStore {
     }
 
     func updateTab(_ tabID: UUID, _ change: (inout Tab) -> Void) {
+        if var prepared = preparedTab, prepared.id == tabID {
+            change(&prepared)
+            preparedTab = prepared
+            return
+        }
         guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
         let previousDepth = tabs[index].path.count
         change(&tabs[index])

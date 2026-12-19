@@ -8,6 +8,11 @@ public extension TabNavigationStore {
 
 extension TabNavigationStore {
 
+    var shouldPreloadNewTab: Bool {
+        configuration.preloadsNewTab && preparedTab == nil && tabs.last?.id == selectedTabID
+            && canBeginTabSwipe && !isSwipingBetweenTabs
+    }
+
     var canBeginTabSwipe: Bool {
         !isInteractivelyPopping && !isShowingTabSwitcher && !isPageClipActive
     }
@@ -57,7 +62,12 @@ extension TabNavigationStore {
             transaction.disablesAnimations = true
             withTransaction(transaction) {
                 isSwipingToNewTab = false
-                openTab()
+                if let preparedTab {
+                    self.preparedTab = nil
+                    _ = appendTab(preparedTab, inBackground: false)
+                } else {
+                    openTab()
+                }
                 tabSwipeNeighbour = TabSwipeNeighbour(tabID: outgoingTabID, isNext: false)
                 tabSwipeTranslation += width
             }

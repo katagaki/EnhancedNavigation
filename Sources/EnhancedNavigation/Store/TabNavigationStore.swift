@@ -87,6 +87,7 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     /// reshuffles, so a swipe that starts or commits on tabs already
     /// mounted does not rebuild every tab's content mid-swipe.
     var mountedTabIDs: Set<UUID> = []
+    var preparedTab: Tab?
 
     /// Routed through the store rather than a preference: a switcher's
     /// NavigationStack does not propagate preferences out to the shell.
@@ -184,6 +185,6 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     }
 
     func tab(_ tabID: UUID) -> Tab? {
-        tabs.first { $0.id == tabID }
+        tabs.first { $0.id == tabID } ?? (preparedTab?.id == tabID ? preparedTab : nil)
     }
 }
