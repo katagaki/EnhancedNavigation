@@ -52,7 +52,7 @@ public enum WindowSnapshotter {
     /// of process, such as a web view's page, may not appear; apps hand those
     /// tabs in with `setSnapshot(_:for:)` instead.
     public static func captureVisiblePage(width targetWidth: CGFloat) -> NSImage? {
-        guard let view = NSApp.keyWindow?.contentView, view.bounds.width > 0,
+        guard let view = NSApp?.keyWindow?.contentView, view.bounds.width > 0,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
         view.cacheDisplay(in: view.bounds, to: rep)
         guard let cgImage = rep.cgImage else { return nil }
