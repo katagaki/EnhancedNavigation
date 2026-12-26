@@ -138,6 +138,28 @@ struct OverlayPageTests {
         #expect(!store.displayedCanGoBack(for: tabID))
     }
 
+    @Test func movesMadeByTheStoreClearOverlayPages() {
+        let store = makeStore()
+        let tabID = store.selectedTabID
+        store.setPageIdentity(.home, for: tabID)
+        let moves: [() -> Void] = [
+            { store.push(1) },
+            { store.navigate(to: TestRoot.library) },
+            { store.popTo(depth: 0) }
+        ]
+        for move in moves {
+            let overlayID = UUID()
+            store.setOverlayPage(
+                OverlayPage(id: overlayID, identity: .item(42), dismiss: {}),
+                id: overlayID,
+                for: tabID
+            )
+            move()
+            #expect(store.displayedOverlayPage == nil)
+        }
+        #expect(!store.displayedCanGoBack)
+    }
+
     @Test func aPathChangeClearsOverlayPages() {
         let store = makeStore()
         let tabID = store.selectedTabID

@@ -18,16 +18,39 @@ extension View {
     /// Ends a reorder dropped between tabs rather than on one, which would
     /// otherwise leave the placeholder standing.
     func endsTabReordering<Root, Identity>(
-        in store: TabNavigationStore<Root, Identity>,
-        animation: Animation = .smooth
+        in store: TabNavigationStore<Root, Identity>
     ) -> some View {
-        onDrop(of: [.plainText], delegate: TabReorderEndDropDelegate(store: store, animation: animation))
+        onDrop(of: [.plainText], delegate: TabReorderEndDropDelegate(store: store))
     }
+}
+
+enum TabReorderDropTarget: Equatable {
+    case tab(UUID)
+    case container
 }
 
 extension TabNavigationStore {
     func endReordering() {
         draggedTabID = nil
+        reorderingTabID = nil
+        reorderDropTarget = nil
+    }
+
+    func enterReorderDropTarget(_ target: TabReorderDropTarget) {
+        guard let draggedTabID, tabs.contains(where: { $0.id == draggedTabID }) else { return }
+        reorderDropTarget = target
+        reorderingTabID = draggedTabID
+        if case .tab(let tabID) = target {
+            moveTab(draggedTabID, to: tabID)
+        }
+    }
+
+    /// Off every target, the tab goes back to being itself: before iOS 27
+    /// nothing reports a drag let go of out there. Left alone if the drag is
+    /// already on another target, as that may be entered first.
+    func exitReorderDropTarget(_ target: TabReorderDropTarget) {
+        guard reorderDropTarget == target else { return }
+        reorderDropTarget = nil
         reorderingTabID = nil
     }
 }
@@ -62,7 +85,7 @@ private struct ReorderableTabModifier<Root: TabRoot, Identity: TabPageIdentity>:
                 of: [.plainText],
                 delegate: TabReorderDropDelegate(tabID: tabID, store: store, animation: animation)
             )
-            .modifier(TabReorderCancellationObserver(store: store, animation: animation))
+            .modifier(TabReorderSessionObserver(tabID: tabID, store: store, animation: animation))
     }
 }
 
@@ -79,11 +102,14 @@ private struct TabReorderDropDelegate<Root: TabRoot, Identity: TabPageIdentity>:
     }
 
     func dropEntered(info: DropInfo) {
-        guard let draggedTabID = store.draggedTabID,
-              store.tabs.contains(where: { $0.id == draggedTabID }) else { return }
         withAnimation(animation) {
-            store.reorderingTabID = draggedTabID
-            store.moveTab(draggedTabID, to: tabID)
+            store.enterReorderDropTarget(.tab(tabID))
+        }
+    }
+
+    func dropExited(info: DropInfo) {
+        withAnimation(animation) {
+            store.exitReorderDropTarget(.tab(tabID))
         }
     }
 
@@ -103,10 +129,21 @@ private struct TabReorderDropDelegate<Root: TabRoot, Identity: TabPageIdentity>:
 private struct TabReorderEndDropDelegate<Root: TabRoot, Identity: TabPageIdentity>: DropDelegate {
 
     let store: TabNavigationStore<Root, Identity>
-    let animation: Animation
 
     func validateDrop(info: DropInfo) -> Bool {
         store.draggedTabID != nil
+    }
+
+    func dropEntered(info: DropInfo) {
+        withAnimation(.smooth) {
+            store.enterReorderDropTarget(.container)
+        }
+    }
+
+    func dropExited(info: DropInfo) {
+        withAnimation(.smooth) {
+            store.exitReorderDropTarget(.container)
+        }
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
@@ -114,23 +151,27 @@ private struct TabReorderEndDropDelegate<Root: TabRoot, Identity: TabPageIdentit
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        withAnimation(animation) {
+        withAnimation(.smooth) {
             store.endReordering()
         }
         return true
     }
 }
 
-/// A drag let go of outside any drop target is only reported from iOS 27;
-/// before that the placeholder stands until the next reorder.
-private struct TabReorderCancellationObserver<Root: TabRoot, Identity: TabPageIdentity>: ViewModifier {
+/// A drag let go of outside any drop target is only reported from iOS 27.
+private struct TabReorderSessionObserver<Root: TabRoot, Identity: TabPageIdentity>: ViewModifier {
 
+    let tabID: UUID
     let store: TabNavigationStore<Root, Identity>
     let animation: Animation
 
     func body(content: Content) -> some View {
         if #available(iOS 27, macOS 27, visionOS 27, *) {
             content.onDragSessionUpdated { session in
+                // A tab dragged again after a canceled drag skips onDrag.
+                if case .initial = session.phase {
+                    store.draggedTabID = tabID
+                }
                 guard case .ended = session.phase else { return }
                 withAnimation(animation) {
                     store.endReordering()

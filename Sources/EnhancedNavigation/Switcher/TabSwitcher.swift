@@ -155,7 +155,7 @@ public struct TabSwitcher<
                 topTrailingItem
             }
         }
-        if usesWideLayout {
+        if DisplayMetrics.usesWideTabs {
             ToolbarItem(placement: .topBarTrailing) {
                 newTabButton
             }
@@ -205,7 +205,10 @@ public struct TabSwitcher<
 
     private var doneButton: some View {
         Group {
-            if usesWideLayout {
+            #if os(visionOS)
+            Button(role: .confirm) { store.hideTabSwitcher() }
+            #else
+            if DisplayMetrics.usesWideTabs {
                 Button {
                     store.hideTabSwitcher()
                 } label: {
@@ -220,11 +223,12 @@ public struct TabSwitcher<
             } else {
                 Button(role: .confirm) { store.hideTabSwitcher() }
             }
+            #endif
         }
     }
 
     private func columns(for width: CGFloat) -> [GridItem] {
-        if usesWideLayout {
+        if DisplayMetrics.usesWideTabs {
             return Array(
                 repeating: GridItem(.flexible(), spacing: SwitcherGrid.spacing),
                 count: columnCount(for: width)
@@ -234,7 +238,7 @@ public struct TabSwitcher<
     }
 
     private func columnCount(for width: CGFloat) -> Int {
-        if usesWideLayout {
+        if DisplayMetrics.usesWideTabs {
             return width >= 1000 ? 3 : 2
         }
         let spacing = SwitcherGrid.spacing
@@ -242,18 +246,10 @@ public struct TabSwitcher<
     }
 
     private func previewAspectRatio(in size: CGSize) -> CGFloat {
-        guard usesWideLayout, size.width > 0, size.height > 0 else {
+        guard DisplayMetrics.usesWideTabs, size.width > 0, size.height > 0 else {
             return TabSwitcherCardMetrics.phonePreviewAspectRatio
         }
         return size.width / size.height
-    }
-
-    private var usesWideLayout: Bool {
-        #if targetEnvironment(macCatalyst) || os(macOS)
-        true
-        #else
-        UIDevice.current.userInterfaceIdiom == .pad
-        #endif
     }
 
     private func select(_ tabID: UUID) {

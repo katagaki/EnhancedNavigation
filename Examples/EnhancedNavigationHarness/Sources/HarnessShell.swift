@@ -1,17 +1,17 @@
 import EnhancedNavigation
 import SwiftUI
 
+private var usesWideTabs: Bool {
+    #if targetEnvironment(macCatalyst)
+    true
+    #else
+    UIDevice.current.userInterfaceIdiom == .pad
+    #endif
+}
+
 struct HarnessShell: View {
 
     @Environment(HarnessStore.self) private var store
-
-    private var usesWideTabs: Bool {
-        #if targetEnvironment(macCatalyst)
-        true
-        #else
-        UIDevice.current.userInterfaceIdiom == .pad
-        #endif
-    }
 
     // UI tests can exercise narrow windows on a full-size simulator.
     private var previewWidth: CGFloat? {
@@ -100,14 +100,6 @@ struct HarnessTabView: View {
         .onAppear {
             store.restorePathIfNeeded(for: tabID, rebuilding: HarnessPaths.rebuild)
         }
-    }
-
-    private var usesWideTabs: Bool {
-        #if targetEnvironment(macCatalyst)
-        true
-        #else
-        UIDevice.current.userInterfaceIdiom == .pad
-        #endif
     }
 
     private var stack: some View {

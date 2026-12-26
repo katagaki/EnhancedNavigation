@@ -5,6 +5,15 @@ import AppKit
 #endif
 
 public enum DisplayMetrics {
+    /// Whether tabs get the strip and top bar rather than the iPhone zoom UI.
+    static var usesWideTabs: Bool {
+        #if targetEnvironment(macCatalyst) || os(macOS)
+        true
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad
+        #endif
+    }
+
 #if canImport(UIKit)
 
     /// The key window's safe area, which is the region a tab snapshot covers.

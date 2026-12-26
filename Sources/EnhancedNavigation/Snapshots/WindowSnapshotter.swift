@@ -47,6 +47,24 @@ public enum WindowSnapshotter {
             )
         }
     }
+
+    #if os(iOS)
+    /// Holds what is on screen over it until the returned window is hidden. A
+    /// window of its own, so it stays out of a capture made underneath.
+    static func coverScreen() -> UIWindow? {
+        guard let window = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow })
+            .first, let scene = window.windowScene,
+            let picture = window.snapshotView(afterScreenUpdates: false) else { return nil }
+        let cover = UIWindow(windowScene: scene)
+        cover.frame = window.frame
+        cover.windowLevel = window.windowLevel + 1
+        cover.isUserInteractionEnabled = false
+        cover.addSubview(picture)
+        cover.isHidden = false
+        return cover
+    }
+    #endif
     #else
     /// Captures the key window's content below the title bar. Views drawn out
     /// of process, such as a web view's page, may not appear; apps hand those

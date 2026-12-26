@@ -64,7 +64,7 @@ public struct TabCommands: Commands {
     }
 
     private func command(
-        _ title: String,
+        _ title: LocalizedStringKey,
         _ key: KeyEquivalent,
         modifiers: EventModifiers = .command,
         isEnabled: Bool,

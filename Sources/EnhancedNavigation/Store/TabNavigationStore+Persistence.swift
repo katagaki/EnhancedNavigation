@@ -12,15 +12,18 @@ public extension TabNavigationStore {
         // Tab IDs are restored too: snapshots are filed under them, so fresh
         // IDs would orphan them.
         let identifiers = defaults.stringArray(forKey: keys.tabIDs) ?? []
+        // Matched against the saved list: tabs whose root is gone drop out below.
+        let selectedIndex = defaults.integer(forKey: keys.selectedTabIndex)
+        var selected: UUID?
         let restoredTabs = tokens.enumerated().compactMap { index, token -> Tab? in
             guard let root = Root(persistenceToken: token) else { return nil }
             let identifier = identifiers.indices.contains(index)
                 ? UUID(uuidString: identifiers[index])
                 : nil
-            return Tab(id: identifier ?? UUID(), root: root)
+            let tab = Tab(id: identifier ?? UUID(), root: root)
+            if index == selectedIndex { selected = tab.id }
+            return tab
         }
-        let index = defaults.integer(forKey: keys.selectedTabIndex)
-        let selected = restoredTabs.indices.contains(index) ? restoredTabs[index].id : nil
         return TabNavigationStore(
             configuration: configuration,
             tabs: restoredTabs,

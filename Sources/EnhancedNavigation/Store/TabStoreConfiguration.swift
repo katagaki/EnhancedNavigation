@@ -17,8 +17,8 @@ public struct TabStoreConfiguration {
     /// Slower than the default so the zoom reads.
     public var switcherAnimation: Animation
 
-    /// Fades the snapshot a page grows back as off the live page underneath.
-    public var snapshotFadeAnimation: Animation
+    @available(*, deprecated, message: "Has no effect: the snapshot no longer fades.")
+    public var snapshotFadeAnimation: Animation = .easeOut(duration: 0.2)
 
     /// Mount one extra root offscreen. Its appearance callbacks run before selection.
     public var preloadsNewTab: Bool
@@ -41,7 +41,6 @@ public struct TabStoreConfiguration {
         self.snapshotDirectoryName = snapshotDirectoryName
         self.snapshotWidth = snapshotWidth
         self.switcherAnimation = switcherAnimation
-        self.snapshotFadeAnimation = snapshotFadeAnimation
         self.frequentlyVisitedLimit = frequentlyVisitedLimit
     }
 }

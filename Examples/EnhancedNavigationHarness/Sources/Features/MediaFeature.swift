@@ -3,8 +3,6 @@ import SwiftUI
 
 struct MediaFeaturePage: View {
 
-    @Environment(HarnessMediaCenter.self) private var media
-
     let identity: HarnessPageIdentity
 
     var body: some View {

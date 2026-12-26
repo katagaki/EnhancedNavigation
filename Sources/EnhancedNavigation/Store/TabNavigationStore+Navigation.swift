@@ -9,6 +9,7 @@ public extension TabNavigationStore {
         settleInteractivePop()
         discardForwardHistory(for: selectedTabID)
         updateSelectedTab { $0.path.append(root) }
+        clearOverlayPages(for: selectedTabID)
         recordVisit(root)
         markLive(selectedTabID)
         persistTabs()
@@ -18,6 +19,7 @@ public extension TabNavigationStore {
         settleInteractivePop()
         discardForwardHistory(for: selectedTabID)
         updateSelectedTab { $0.path.append(value) }
+        clearOverlayPages(for: selectedTabID)
         persistTabs()
     }
 
@@ -37,6 +39,7 @@ public extension TabNavigationStore {
         let current = selectedTab.path.count
         guard depth < current else { return }
         updateSelectedTab { $0.path.removeLast(current - depth) }
+        clearOverlayPages(for: selectedTabID)
         restoreIdentity(atDepth: depth, for: selectedTabID)
         persistTabs()
     }

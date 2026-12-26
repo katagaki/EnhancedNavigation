@@ -89,6 +89,25 @@ final class AdaptiveTabsUITests: HarnessUITestCase {
         XCTAssertTrue(firstTab.isHittable)
     }
 
+    func testIPadTabCanBeDraggedAgainAfterDroppingOutsideStrip() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Requires iPad") }
+        tap("catalog.switcher")
+        tap("switcher.openFour")
+        let tabs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'adaptive.tab.'"))
+        let source = app.buttons[tabs.element(boundBy: 0).identifier]
+        let destination = app.buttons[tabs.element(boundBy: 2).identifier]
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        source.coordinate(withNormalizedOffset: center).press(
+            forDuration: 1, thenDragTo: app.coordinate(withNormalizedOffset: center),
+            withVelocity: .slow, thenHoldForDuration: 0.5
+        )
+        XCTAssertTrue(source.isHittable)
+        XCTAssertLessThan(source.frame.midX, destination.frame.midX)
+
+        source.press(forDuration: 1, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.8)
+        XCTAssertGreaterThan(source.frame.midX, destination.frame.midX)
+    }
+
     func testIPadKeyboardShortcutsDriveTabs() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Requires iPad") }
         let tabs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'adaptive.tab.'"))

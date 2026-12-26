@@ -236,14 +236,14 @@ struct TabLifecycleTests {
         let store = makeStore()
 
         // Bottom omnibox: dragging down bounces.
-        store.updateOverviewDrag(translation: 60, edge: .bottom)
+        store.updateOverviewDrag(translation: CGSize(width: 0, height: 60), edge: .bottom)
         #expect(store.overviewDragProgress == nil)
         #expect(store.overviewBounceOffset > 0)
         store.endOverviewDrag(velocity: 0, edge: .bottom)
         #expect(!store.isShowingTabSwitcher)
 
         // Bottom omnibox: dragging up past threshold opens overview.
-        store.updateOverviewDrag(translation: -120, edge: .bottom)
+        store.updateOverviewDrag(translation: CGSize(width: 0, height: -120), edge: .bottom)
         #expect(store.isInteractivelyOpeningOverview)
         #expect(store.isPageClipActive)
         store.endOverviewDrag(velocity: 0, edge: .bottom)
@@ -253,17 +253,41 @@ struct TabLifecycleTests {
 
         // Top omnibox: dragging up bounces, dragging down opens overview.
         let padStore = makeStore()
-        padStore.updateOverviewDrag(translation: -60, edge: .top)
+        padStore.updateOverviewDrag(translation: CGSize(width: 0, height: -60), edge: .top)
         #expect(padStore.overviewDragProgress == nil)
         #expect(padStore.overviewBounceOffset < 0)
         padStore.endOverviewDrag(velocity: 0, edge: .top)
         #expect(!padStore.isShowingTabSwitcher)
 
-        padStore.updateOverviewDrag(translation: 120, edge: .top)
+        padStore.updateOverviewDrag(translation: CGSize(width: 0, height: 120), edge: .top)
         #expect(padStore.isInteractivelyOpeningOverview)
         padStore.endOverviewDrag(velocity: 0, edge: .top)
         #expect(padStore.isShowingTabSwitcher)
         #expect(padStore.isPageCollapsed)
+    }
+
+    @Test func withTheOverviewOffTheOmniboxOnlyBounces() {
+        let store = makeStore()
+        store.updateOverviewDrag(translation: CGSize(width: 0, height: 200), edge: .top, opensOverview: false)
+        #expect(store.overviewDragProgress == nil)
+        #expect(store.overviewBounceOffset > 0)
+        store.endOverviewDrag(velocity: 2000, edge: .top)
+        #expect(!store.isShowingTabSwitcher)
+        #expect(!store.isPageCollapsed)
+    }
+
+    @Test func liftingASidewaysSwipePutsThePageBackFirst() {
+        let store = makeStore()
+        store.openTab(inBackground: true)
+        store.tabSwipePageWidth = 400
+        store.updateTabSwipe(translation: -150)
+        #expect(store.isSwipingBetweenTabs)
+
+        store.resetTabSwipe()
+        #expect(!store.isSwipingBetweenTabs)
+        store.updateOverviewDrag(translation: CGSize(width: -150, height: -40), edge: .bottom)
+        #expect(store.isInteractivelyOpeningOverview)
+        #expect(store.overviewDragTranslation.width == -150)
     }
 
     @Test func aTabPlayingMediaIsNeverEvicted() {

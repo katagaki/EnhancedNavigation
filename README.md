@@ -109,7 +109,8 @@ Both have no effect on iPhone, where the omnibox lives in your own bottom bar.
 
 For Safari's tab commands in the menu bar, with their hardware keyboard
 shortcuts, add `TabCommands` to your scene. They act on the focused window's
-`AdaptiveTabContainer`:
+`AdaptiveTabContainer`. Their titles, such as `New Tab` and `Show Tab %lld`, are
+looked up in your app's string catalog:
 
 ```swift
 WindowGroup { ... }

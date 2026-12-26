@@ -52,17 +52,27 @@ public struct AdaptiveTabContainer<
     }
 
     public var body: some View {
-        if Self.usesWideTabs {
+        #if os(visionOS)
+        zoomLayout
+        #else
+        if DisplayMetrics.usesWideTabs {
             wideLayout
         } else {
-            TabZoomContainer(store: store, cardCornerRadius: cardCornerRadius) {
-                switcher
-            } page: { width in
-                page(width)
-            }
+            zoomLayout
+        }
+        #endif
+    }
+
+    private var zoomLayout: some View {
+        TabZoomContainer(store: store, cardCornerRadius: cardCornerRadius) {
+            switcher
+        } page: { width in
+            page(width)
         }
     }
 
+    // Built from glass effects visionOS does not have.
+    #if !os(visionOS)
     private var wideLayout: some View {
         TabZoomContainer(store: store, cardCornerRadius: cardCornerRadius) {
             switcher
@@ -385,14 +395,6 @@ public struct AdaptiveTabContainer<
         .frame(height: 46)
     }
 
-    private static var usesWideTabs: Bool {
-        #if targetEnvironment(macCatalyst) || os(macOS)
-        true
-        #else
-        UIDevice.current.userInterfaceIdiom == .pad
-        #endif
-    }
-
     private static var separatesOmniboxAccessory: Bool {
         #if targetEnvironment(macCatalyst) || os(macOS)
         false
@@ -400,4 +402,5 @@ public struct AdaptiveTabContainer<
         true
         #endif
     }
+    #endif
 }

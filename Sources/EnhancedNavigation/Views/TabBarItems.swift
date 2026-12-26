@@ -172,22 +172,7 @@ struct TabPagePathToken: Equatable {
     let value: AnyHashable?
 }
 
-private struct TabBarItemRegistrarKey: EnvironmentKey {
-    static let defaultValue: TabBarItemRegistrar? = nil
-}
-
-private struct TabPagePathTokenKey: EnvironmentKey {
-    static let defaultValue: TabPagePathToken? = nil
-}
-
 extension EnvironmentValues {
-    var tabBarItemRegistrar: TabBarItemRegistrar? {
-        get { self[TabBarItemRegistrarKey.self] }
-        set { self[TabBarItemRegistrarKey.self] = newValue }
-    }
-
-    var tabPagePathToken: TabPagePathToken? {
-        get { self[TabPagePathTokenKey.self] }
-        set { self[TabPagePathTokenKey.self] = newValue }
-    }
+    @Entry var tabBarItemRegistrar: TabBarItemRegistrar?
+    @Entry var tabPagePathToken: TabPagePathToken?
 }

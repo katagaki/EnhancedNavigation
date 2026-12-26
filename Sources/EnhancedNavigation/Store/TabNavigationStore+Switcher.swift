@@ -12,7 +12,7 @@ public extension TabNavigationStore {
         // zoom mid-flight, grid bar and all, and that card would then grow
         // back out of it every visit after; a page still growing has had no
         // chance to change since its last snapshot anyway.
-        if !isPageClipActive {
+        if !isPageClipActive, !isSwipingBetweenTabs {
             captureSelectedTabSnapshot()
         }
         freezeCollapseTarget()
@@ -23,7 +23,6 @@ public extension TabNavigationStore {
             // short was already showing. Only a page that has never been
             // captured collapses live.
             snapshotStandInTabID = snapshots[selectedTabID] != nil ? selectedTabID : nil
-            isPageZoomingAsSnapshot = snapshotStandInTabID != nil
         }
         // A tick later, as with the growth: in the same pass, the swap to the
         // snapshot is swept into the zoom's animation and cross-fades.
@@ -32,7 +31,6 @@ public extension TabNavigationStore {
             guard self.isShowingTabSwitcher else {
                 self.setWithoutAnimation {
                     self.isPageClipActive = false
-                    self.isPageZoomingAsSnapshot = false
                     self.snapshotStandInTabID = nil
                 }
                 return
@@ -58,7 +56,6 @@ public extension TabNavigationStore {
             setWithoutAnimation {
                 isShowingTabSwitcher = false
                 isPageClipActive = false
-                isPageZoomingAsSnapshot = false
                 snapshotStandInTabID = nil
                 overviewDragProgress = nil
                 overviewDragTranslation = .zero
@@ -76,7 +73,6 @@ public extension TabNavigationStore {
             // it, the stand-in is swept into the zoom's animation. A tab
             // opened from the switcher has no snapshot, and grows live.
             snapshotStandInTabID = snapshots[selectedTabID] != nil ? selectedTabID : nil
-            isPageZoomingAsSnapshot = snapshotStandInTabID != nil
         }
         // A tick later: the page re-lays itself out around its own bars the
         // moment the chrome comes back, and doing that in the same pass as
@@ -90,7 +86,6 @@ public extension TabNavigationStore {
                 guard !self.isPageCollapsed, !self.isShowingTabSwitcher else { return }
                 self.setWithoutAnimation {
                     self.isPageClipActive = false
-                    self.isPageZoomingAsSnapshot = false
                     self.snapshotStandInTabID = nil
                 }
             }
@@ -114,9 +109,9 @@ extension TabNavigationStore {
     private static var overviewDragDistance: CGFloat { 300 }
     private static var overviewCommitThreshold: CGFloat { 0.25 }
 
-    func updateOverviewDrag(translation: CGSize, edge: TabOmniboxEdge) {
+    func updateOverviewDrag(translation: CGSize, edge: TabOmniboxEdge, opensOverview: Bool = true) {
         let towardOverview = edge == .bottom ? -translation.height : translation.height
-        if towardOverview > 0 || overviewDragProgress != nil {
+        if (opensOverview && towardOverview > 0) || overviewDragProgress != nil {
             if overviewDragProgress == nil {
                 beginOverviewDrag(edge: edge)
             }
@@ -127,11 +122,6 @@ extension TabNavigationStore {
         } else {
             overviewBounceOffset = Self.rubberBanded(translation.height, reach: 20)
         }
-    }
-
-    /// Convenience for 1D vertical callers and tests.
-    func updateOverviewDrag(translation: CGFloat, edge: TabOmniboxEdge) {
-        updateOverviewDrag(translation: CGSize(width: 0, height: translation), edge: edge)
     }
 
     func endOverviewDrag(velocity: CGFloat, edge: TabOmniboxEdge) {
@@ -185,21 +175,19 @@ extension TabNavigationStore {
             guard self.overviewDragProgress == nil, !self.isPageCollapsed, !self.isShowingTabSwitcher else { return }
             self.setWithoutAnimation {
                 self.isPageClipActive = false
-                self.isPageZoomingAsSnapshot = false
                 self.snapshotStandInTabID = nil
             }
         }
     }
 
     private func beginOverviewDrag(edge: TabOmniboxEdge) {
-        if !isPageClipActive {
+        if !isPageClipActive, !isSwipingBetweenTabs {
             captureSelectedTabSnapshot()
         }
         freezeCollapseTarget()
         setWithoutAnimation {
             isPageClipActive = true
             snapshotStandInTabID = snapshots[selectedTabID] != nil ? selectedTabID : nil
-            isPageZoomingAsSnapshot = snapshotStandInTabID != nil
             overviewDragEdge = edge
             overviewDragTranslation = .zero
             overviewDragProgress = 0
@@ -208,7 +196,7 @@ extension TabNavigationStore {
 
     /// Outside the transition: changes flushed in the same cycle are otherwise
     /// swept into it.
-    private func setWithoutAnimation(_ change: () -> Void) {
+    func setWithoutAnimation(_ change: () -> Void) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction, change)

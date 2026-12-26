@@ -145,13 +145,6 @@ enum HarnessPaths {
     }
 }
 
-struct HarnessTabIDKey: EnvironmentKey {
-    static let defaultValue: UUID? = nil
-}
-
 extension EnvironmentValues {
-    var harnessTabID: UUID? {
-        get { self[HarnessTabIDKey.self] }
-        set { self[HarnessTabIDKey.self] = newValue }
-    }
+    @Entry var harnessTabID: UUID?
 }

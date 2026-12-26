@@ -20,6 +20,21 @@ struct PersistenceTests {
         #expect(restored.selectedTabID == first)
     }
 
+    @Test func theSelectionSurvivesAnEarlierTabsRootGoingAway() async {
+        let configuration = makeConfiguration()
+        let store = TestStore(configuration: configuration)
+        let second = store.openTab(at: .library)
+        store.openTab(at: .settings)
+        store.select(second)
+        await store.flushPersistence()
+        let tokensKey = TestStore.PersistenceKeys(prefix: configuration.persistenceKeyPrefix).tabTokens
+        UserDefaults.standard.set(["removed", "library", "settings"], forKey: tokensKey)
+
+        let restored = TestStore.restored(configuration: configuration)
+        #expect(restored.tabs.map(\.root) == [.library, .settings])
+        #expect(restored.selectedTabID == second)
+    }
+
     @Test func aTabIsRebuiltDownToThePageItWasLeftOn() async {
         let configuration = makeConfiguration()
         let store = TestStore(configuration: configuration)
@@ -107,6 +122,28 @@ struct ReorderingTests {
         store.endReordering()
         #expect(store.draggedTabID == nil)
         #expect(store.reorderingTabID == nil)
+    }
+
+    @Test func draggingOffEveryTargetClearsThePlaceholder() {
+        let store = makeStore()
+        let first = store.selectedTabID
+        let dragged = store.openTab()
+        store.draggedTabID = dragged
+
+        store.enterReorderDropTarget(.tab(first))
+        #expect(store.reorderingTabID == dragged)
+        #expect(store.tabs.map(\.id) == [dragged, first])
+
+        // The next target can be entered before the last one is exited.
+        store.enterReorderDropTarget(.container)
+        store.exitReorderDropTarget(.tab(first))
+        #expect(store.reorderingTabID == dragged)
+
+        store.exitReorderDropTarget(.container)
+        #expect(store.reorderingTabID == nil)
+
+        store.enterReorderDropTarget(.container)
+        #expect(store.reorderingTabID == dragged)
     }
 
     @Test func leavingTheSwitcherClearsAStrandedPlaceholder() {
