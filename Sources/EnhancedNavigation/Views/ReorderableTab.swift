@@ -85,7 +85,7 @@ private struct ReorderableTabModifier<Root: TabRoot, Identity: TabPageIdentity>:
                 of: [.plainText],
                 delegate: TabReorderDropDelegate(tabID: tabID, store: store, animation: animation)
             )
-            .modifier(TabReorderCancellationObserver(store: store, animation: animation))
+            .modifier(TabReorderSessionObserver(tabID: tabID, store: store, animation: animation))
     }
 }
 
@@ -159,14 +159,19 @@ private struct TabReorderEndDropDelegate<Root: TabRoot, Identity: TabPageIdentit
 }
 
 /// A drag let go of outside any drop target is only reported from iOS 27.
-private struct TabReorderCancellationObserver<Root: TabRoot, Identity: TabPageIdentity>: ViewModifier {
+private struct TabReorderSessionObserver<Root: TabRoot, Identity: TabPageIdentity>: ViewModifier {
 
+    let tabID: UUID
     let store: TabNavigationStore<Root, Identity>
     let animation: Animation
 
     func body(content: Content) -> some View {
         if #available(iOS 27, macOS 27, visionOS 27, *) {
             content.onDragSessionUpdated { session in
+                // A tab dragged again after a canceled drag skips onDrag.
+                if case .initial = session.phase {
+                    store.draggedTabID = tabID
+                }
                 guard case .ended = session.phase else { return }
                 withAnimation(animation) {
                     store.endReordering()
