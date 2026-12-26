@@ -12,7 +12,7 @@ public extension TabNavigationStore {
         // zoom mid-flight, grid bar and all, and that card would then grow
         // back out of it every visit after; a page still growing has had no
         // chance to change since its last snapshot anyway.
-        if !isPageClipActive {
+        if !isPageClipActive, !isSwipingBetweenTabs {
             captureSelectedTabSnapshot()
         }
         freezeCollapseTarget()
@@ -109,9 +109,9 @@ extension TabNavigationStore {
     private static var overviewDragDistance: CGFloat { 300 }
     private static var overviewCommitThreshold: CGFloat { 0.25 }
 
-    func updateOverviewDrag(translation: CGSize, edge: TabOmniboxEdge) {
+    func updateOverviewDrag(translation: CGSize, edge: TabOmniboxEdge, opensOverview: Bool = true) {
         let towardOverview = edge == .bottom ? -translation.height : translation.height
-        if towardOverview > 0 || overviewDragProgress != nil {
+        if (opensOverview && towardOverview > 0) || overviewDragProgress != nil {
             if overviewDragProgress == nil {
                 beginOverviewDrag(edge: edge)
             }
@@ -122,11 +122,6 @@ extension TabNavigationStore {
         } else {
             overviewBounceOffset = Self.rubberBanded(translation.height, reach: 20)
         }
-    }
-
-    /// Convenience for 1D vertical callers and tests.
-    func updateOverviewDrag(translation: CGFloat, edge: TabOmniboxEdge) {
-        updateOverviewDrag(translation: CGSize(width: 0, height: translation), edge: edge)
     }
 
     func endOverviewDrag(velocity: CGFloat, edge: TabOmniboxEdge) {
@@ -186,7 +181,7 @@ extension TabNavigationStore {
     }
 
     private func beginOverviewDrag(edge: TabOmniboxEdge) {
-        if !isPageClipActive {
+        if !isPageClipActive, !isSwipingBetweenTabs {
             captureSelectedTabSnapshot()
         }
         freezeCollapseTarget()
@@ -201,7 +196,7 @@ extension TabNavigationStore {
 
     /// Outside the transition: changes flushed in the same cycle are otherwise
     /// swept into it.
-    private func setWithoutAnimation(_ change: () -> Void) {
+    func setWithoutAnimation(_ change: () -> Void) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction, change)

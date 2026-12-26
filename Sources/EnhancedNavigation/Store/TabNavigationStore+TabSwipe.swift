@@ -53,9 +53,7 @@ extension TabNavigationStore {
                 return
             }
             let outgoingTabID = selectedTabID
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
+            setWithoutAnimation {
                 isSwipingToNewTab = false
                 openTab()
                 tabSwipeNeighbour = TabSwipeNeighbour(tabID: outgoingTabID, isNext: false)
@@ -77,9 +75,7 @@ extension TabNavigationStore {
         // takes touches straight away and the next swipe can start from it.
         // The outgoing tab becomes the neighbour, placed where it already is.
         let outgoingTabID = selectedTabID
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
+        setWithoutAnimation {
             select(neighbour.tabID)
             tabSwipeNeighbour = TabSwipeNeighbour(tabID: outgoingTabID, isNext: !neighbour.isNext)
             tabSwipeTranslation += neighbour.isNext ? width : -width
@@ -91,6 +87,31 @@ extension TabNavigationStore {
         guard isSwipingBetweenTabs else { return }
         settleTabSwipe(velocity: velocity)
     }
+
+    /// Puts the page straight back in place, with no spring to wait for.
+    func resetTabSwipe() {
+        tabSwipeGeneration += 1
+        setWithoutAnimation {
+            tabSwipeTranslation = 0
+            tabSwipeNeighbour = nil
+            isSwipingToNewTab = false
+        }
+    }
+
+    #if os(iOS)
+    /// Hands a sideways swipe over to an overview drag, which `begin` starts.
+    /// The page is put back in place first, or its snapshot shows it
+    /// mid-slide, with the screen held still over the frames that takes.
+    func liftTabSwipe(begin: () -> Void) async {
+        let cover = WindowSnapshotter.coverScreen()
+        defer { cover?.isHidden = true }
+        // Once the cover is up: put back sooner, the page flashes at rest.
+        await FrameClock.waitForSettledFrames()
+        resetTabSwipe()
+        await FrameClock.waitForSettledFrames()
+        begin()
+    }
+    #endif
 
     /// Springs from the speed the finger let go at, so a flick carries on
     /// into the settle rather than stopping dead and starting again.

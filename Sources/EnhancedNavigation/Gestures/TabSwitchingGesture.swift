@@ -43,19 +43,23 @@ private struct TabSwitchingGestureModifier<Root: TabRoot, Identity: TabPageIdent
     let edge: TabOmniboxEdge
     let isEnabled: Bool
 
+    @Environment(\.isTabOverviewEnabled) private var isOverviewEnabled
+
     /// How far a drag along the omnibox can reach, which on a bar crowded
     /// with buttons is well short of the page.
     @State private var omniboxWidth: CGFloat = 0
 
     func body(content: Content) -> some View {
         let canSwipe = isEnabled && tabID == store.selectedTabID
-            && !store.isInteractivelyPopping
-            && !store.isShowingTabSwitcher && !store.isPageClipActive
+            && store.canBeginTabSwipe
+        // As documented on `tabOverviewDisabled`, the zoom layout ignores it.
+        let opensOverview = isOverviewEnabled || !DisplayMetrics.usesWideTabs
         content
             .contentShape(Rectangle())
             .gesture(TabSwitchingPanGesture(
                 isEnabled: canSwipe,
                 edge: edge,
+                opensOverview: opensOverview,
                 // Rechecked as the pan begins: the tab could have closed, been
                 // selected elsewhere, or entered a navigation transition.
                 shouldBegin: { [store, tabID, isEnabled] in
@@ -66,7 +70,10 @@ private struct TabSwitchingGestureModifier<Root: TabRoot, Identity: TabPageIdent
                     store.endTabSwipe(velocity: $0, omniboxWidth: omniboxWidth)
                 },
                 onHorizontalCancel: { [store] in store.cancelTabSwipe() },
-                onOverviewChange: { [store, edge] in store.updateOverviewDrag(translation: $0, edge: edge) },
+                onLift: { [store] begin in Task { await store.liftTabSwipe(begin: begin) } },
+                onOverviewChange: { [store, edge] in
+                    store.updateOverviewDrag(translation: $0, edge: edge, opensOverview: opensOverview)
+                },
                 onOverviewEnd: { [store, edge] in store.endOverviewDrag(velocity: $0, edge: edge) },
                 onOverviewCancel: { [store] in store.cancelOverviewDrag() }
             ))
@@ -88,10 +95,12 @@ private struct TabSwitchingGestureModifier<Root: TabRoot, Identity: TabPageIdent
 private struct TabSwitchingPanGesture: UIGestureRecognizerRepresentable {
     let isEnabled: Bool
     let edge: TabOmniboxEdge
+    let opensOverview: Bool
     let shouldBegin: () -> Bool
     let onHorizontalChange: (CGFloat) -> Void
     let onHorizontalEnd: (CGFloat) -> Void
     let onHorizontalCancel: () -> Void
+    let onLift: (@escaping () -> Void) -> Void
     let onOverviewChange: (CGSize) -> Void
     let onOverviewEnd: (CGFloat) -> Void
     let onOverviewCancel: () -> Void
@@ -147,16 +156,23 @@ private struct TabSwitchingPanGesture: UIGestureRecognizerRepresentable {
             let dx = raw.x - coordinator.slop.x
             let dy = raw.y - coordinator.slop.y
             let towardOverview = edge == .bottom ? -dy : dy
-            if coordinator.mode == .horizontal, towardOverview > 32 {
+            if coordinator.mode == .horizontal, opensOverview, towardOverview > 32 {
                 // Seamlessly lift out of a horizontal tab swipe into the 2D
                 // interactive overview drag when the finger pulls up (or down
                 // from a top omnibox).
-                onHorizontalCancel()
-                coordinator.mode = .overview
+                coordinator.mode = .lifting
+                coordinator.liftRelease = nil
+                onLift {
+                    coordinator.mode = .overview
+                    onOverviewChange(coordinator.liftTranslation)
+                    coordinator.liftRelease?()
+                }
             }
             switch coordinator.mode {
             case .horizontal:
                 onHorizontalChange(dx)
+            case .lifting:
+                coordinator.liftTranslation = CGSize(width: dx, height: dy)
             case .overview:
                 onOverviewChange(CGSize(width: dx, height: dy))
             }
@@ -170,6 +186,8 @@ private struct TabSwitchingPanGesture: UIGestureRecognizerRepresentable {
             switch mode {
             case .horizontal:
                 onHorizontalEnd(velocity.x)
+            case .lifting:
+                coordinator.liftRelease = { onOverviewEnd(velocity.y) }
             case .overview:
                 onOverviewEnd(velocity.y)
             }
@@ -180,6 +198,8 @@ private struct TabSwitchingPanGesture: UIGestureRecognizerRepresentable {
             switch mode {
             case .horizontal:
                 onHorizontalCancel()
+            case .lifting:
+                coordinator.liftRelease = onOverviewCancel
             case .overview:
                 onOverviewCancel()
             }
@@ -190,12 +210,15 @@ private struct TabSwitchingPanGesture: UIGestureRecognizerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         enum Mode {
-            case horizontal, overview
+            case horizontal, lifting, overview
         }
 
         var isTracking = false
         var mode: Mode = .horizontal
         var slop: CGPoint = .zero
+        /// What the finger did while the lift was being readied.
+        var liftTranslation: CGSize = .zero
+        var liftRelease: (() -> Void)?
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
