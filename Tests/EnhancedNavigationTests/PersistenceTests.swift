@@ -20,6 +20,21 @@ struct PersistenceTests {
         #expect(restored.selectedTabID == first)
     }
 
+    @Test func theSelectionSurvivesAnEarlierTabsRootGoingAway() async {
+        let configuration = makeConfiguration()
+        let store = TestStore(configuration: configuration)
+        let second = store.openTab(at: .library)
+        store.openTab(at: .settings)
+        store.select(second)
+        await store.flushPersistence()
+        let tokensKey = TestStore.PersistenceKeys(prefix: configuration.persistenceKeyPrefix).tabTokens
+        UserDefaults.standard.set(["removed", "library", "settings"], forKey: tokensKey)
+
+        let restored = TestStore.restored(configuration: configuration)
+        #expect(restored.tabs.map(\.root) == [.library, .settings])
+        #expect(restored.selectedTabID == second)
+    }
+
     @Test func aTabIsRebuiltDownToThePageItWasLeftOn() async {
         let configuration = makeConfiguration()
         let store = TestStore(configuration: configuration)
