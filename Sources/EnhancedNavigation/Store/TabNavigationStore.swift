@@ -101,6 +101,7 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     /// the lift preview is taken of the card and not of its placeholder.
     public internal(set) var reorderingTabID: UUID?
     @ObservationIgnored var draggedTabID: UUID?
+    @ObservationIgnored var reorderDropTarget: TabReorderDropTarget?
 
     /// What each tab has visited, indexed by depth in its path. A
     /// NavigationPath cannot be read back, so the store keeps its own record

@@ -124,6 +124,28 @@ struct ReorderingTests {
         #expect(store.reorderingTabID == nil)
     }
 
+    @Test func draggingOffEveryTargetClearsThePlaceholder() {
+        let store = makeStore()
+        let first = store.selectedTabID
+        let dragged = store.openTab()
+        store.draggedTabID = dragged
+
+        store.enterReorderDropTarget(.tab(first))
+        #expect(store.reorderingTabID == dragged)
+        #expect(store.tabs.map(\.id) == [dragged, first])
+
+        // The next target can be entered before the last one is exited.
+        store.enterReorderDropTarget(.container)
+        store.exitReorderDropTarget(.tab(first))
+        #expect(store.reorderingTabID == dragged)
+
+        store.exitReorderDropTarget(.container)
+        #expect(store.reorderingTabID == nil)
+
+        store.enterReorderDropTarget(.container)
+        #expect(store.reorderingTabID == dragged)
+    }
+
     @Test func leavingTheSwitcherClearsAStrandedPlaceholder() {
         let store = makeStore()
         store.reorderingTabID = store.selectedTabID
