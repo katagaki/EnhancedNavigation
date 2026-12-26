@@ -42,13 +42,6 @@ enum DemoBarStyle: String {
     }
 }
 
-struct DemoTabIDKey: EnvironmentKey {
-    static let defaultValue: UUID? = nil
-}
-
 extension EnvironmentValues {
-    var demoTabID: UUID? {
-        get { self[DemoTabIDKey.self] }
-        set { self[DemoTabIDKey.self] = newValue }
-    }
+    @Entry var demoTabID: UUID?
 }

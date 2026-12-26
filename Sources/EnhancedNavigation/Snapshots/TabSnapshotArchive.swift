@@ -6,10 +6,6 @@ nonisolated struct TabSnapshotArchive: Sendable {
 
     let directoryName: String
 
-    static func encode(_ image: PlatformImage) -> Data? {
-        image.jpegRepresentation
-    }
-
     func write(_ data: Data, for tabID: UUID) {
         guard let url = fileURL(for: tabID) else { return }
         try? data.write(to: url, options: .atomic)

@@ -11,28 +11,12 @@ struct TabOmniboxPopup {
     let content: () -> AnyView
 }
 
-private struct TabOmniboxEditorKey: EnvironmentKey {
-    static let defaultValue: TabOmniboxEditor? = nil
-}
-
-private struct TabOmniboxPopupKey: EnvironmentKey {
-    static let defaultValue: TabOmniboxPopup? = nil
-}
-
 extension EnvironmentValues {
     /// Off, the wide layout has no overview button and Show All Tabs does
     /// nothing: the tab strip is the only way between tabs.
     @Entry var isTabOverviewEnabled = true
-
-    var tabOmniboxEditor: TabOmniboxEditor? {
-        get { self[TabOmniboxEditorKey.self] }
-        set { self[TabOmniboxEditorKey.self] = newValue }
-    }
-
-    var tabOmniboxPopup: TabOmniboxPopup? {
-        get { self[TabOmniboxPopupKey.self] }
-        set { self[TabOmniboxPopupKey.self] = newValue }
-    }
+    @Entry var tabOmniboxEditor: TabOmniboxEditor?
+    @Entry var tabOmniboxPopup: TabOmniboxPopup?
 }
 
 /// Where the wide layout's omnibox sits, so its popup can be drawn above the

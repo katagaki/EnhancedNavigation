@@ -54,9 +54,7 @@ extension TabNavigationStore {
     /// page, in front of the user.
     private func applyRestoredPath(_ path: NavigationPath, identity: Identity?, for tabID: UUID) {
         guard let index = tabs.firstIndex(where: { $0.id == tabID }) else { return }
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
+        setWithoutAnimation {
             tabs[index].path = path
             tabs[index].pageIdentity = identity
         }

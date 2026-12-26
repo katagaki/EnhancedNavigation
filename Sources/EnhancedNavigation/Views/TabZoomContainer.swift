@@ -95,7 +95,6 @@ private struct TabZoomPlacement<Root: TabRoot, Identity: TabPageIdentity>: ViewM
                         tabID: tabID,
                         top: statusBarBand
                     )
-                    .transition(.opacity)
                 }
             }
             .scaleEffect(pageScale, anchor: .topLeading)
@@ -239,9 +238,6 @@ private struct TabPageSnapshotStandIn<Root: TabRoot, Identity: TabPageIdentity>:
                 }
             }
             .background(Color.platformBackground)
-            // Faded as one picture: faded piece by piece, its backing fades
-            // in a layer of its own and washes the live page out with white.
-            .compositingGroup()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }

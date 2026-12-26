@@ -15,7 +15,7 @@ public extension TabNavigationStore {
         // full-height capture is tens of milliseconds, and this runs on the
         // frame the collapse starts on.
         Task.detached(priority: .utility) {
-            guard let data = TabSnapshotArchive.encode(image) else { return }
+            guard let data = image.jpegRepresentation else { return }
             archive.write(data, for: tabID)
         }
     }

@@ -23,8 +23,6 @@ class HarnessUITestCase: XCTestCase {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
-    var barTitle: XCUIElement { element("bar.title") }
-
     // MARK: - Actions
 
     /// Taps an element in a scroll view, scrolling it into view first.
