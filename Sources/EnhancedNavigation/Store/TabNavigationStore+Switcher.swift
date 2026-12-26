@@ -23,7 +23,6 @@ public extension TabNavigationStore {
             // short was already showing. Only a page that has never been
             // captured collapses live.
             snapshotStandInTabID = snapshots[selectedTabID] != nil ? selectedTabID : nil
-            isPageZoomingAsSnapshot = snapshotStandInTabID != nil
         }
         // A tick later, as with the growth: in the same pass, the swap to the
         // snapshot is swept into the zoom's animation and cross-fades.
@@ -32,7 +31,6 @@ public extension TabNavigationStore {
             guard self.isShowingTabSwitcher else {
                 self.setWithoutAnimation {
                     self.isPageClipActive = false
-                    self.isPageZoomingAsSnapshot = false
                     self.snapshotStandInTabID = nil
                 }
                 return
@@ -58,7 +56,6 @@ public extension TabNavigationStore {
             setWithoutAnimation {
                 isShowingTabSwitcher = false
                 isPageClipActive = false
-                isPageZoomingAsSnapshot = false
                 snapshotStandInTabID = nil
                 overviewDragProgress = nil
                 overviewDragTranslation = .zero
@@ -76,7 +73,6 @@ public extension TabNavigationStore {
             // it, the stand-in is swept into the zoom's animation. A tab
             // opened from the switcher has no snapshot, and grows live.
             snapshotStandInTabID = snapshots[selectedTabID] != nil ? selectedTabID : nil
-            isPageZoomingAsSnapshot = snapshotStandInTabID != nil
         }
         // A tick later: the page re-lays itself out around its own bars the
         // moment the chrome comes back, and doing that in the same pass as
@@ -90,7 +86,6 @@ public extension TabNavigationStore {
                 guard !self.isPageCollapsed, !self.isShowingTabSwitcher else { return }
                 self.setWithoutAnimation {
                     self.isPageClipActive = false
-                    self.isPageZoomingAsSnapshot = false
                     self.snapshotStandInTabID = nil
                 }
             }
@@ -185,7 +180,6 @@ extension TabNavigationStore {
             guard self.overviewDragProgress == nil, !self.isPageCollapsed, !self.isShowingTabSwitcher else { return }
             self.setWithoutAnimation {
                 self.isPageClipActive = false
-                self.isPageZoomingAsSnapshot = false
                 self.snapshotStandInTabID = nil
             }
         }
@@ -199,7 +193,6 @@ extension TabNavigationStore {
         setWithoutAnimation {
             isPageClipActive = true
             snapshotStandInTabID = snapshots[selectedTabID] != nil ? selectedTabID : nil
-            isPageZoomingAsSnapshot = snapshotStandInTabID != nil
             overviewDragEdge = edge
             overviewDragTranslation = .zero
             overviewDragProgress = 0

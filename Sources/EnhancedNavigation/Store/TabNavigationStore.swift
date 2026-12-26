@@ -42,7 +42,7 @@ public final class TabNavigationStore<Root: TabRoot, Identity: TabPageIdentity> 
     /// scale of the spring, a tab mounted by the selection is still settling
     /// on its first frames, and the page loses its top safe area the moment
     /// it shrinks off the status bar, which jumps its content up a bar.
-    public internal(set) var isPageZoomingAsSnapshot = false
+    public var isPageZoomingAsSnapshot: Bool { snapshotStandInTabID != nil }
 
     /// The tab whose snapshot is laid over the page while it zooms into or out
     /// of its card. Cleared immediately once the expand lands so the live view
